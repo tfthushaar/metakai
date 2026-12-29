@@ -31,10 +31,11 @@ Cutting, bulking, recomposing or maintaining: set a goal and get calorie and mac
 ## Food
 
 - **Type meals in plain words.** “2 rotis, 1 katori dal and 150g paneer” becomes itemised calories, protein, carbs, fat and fiber.
-- **A food database that works offline,** with Indian and international dishes, barcode scanning, saved meals and quick add.
+- **A food database that works offline,** with Indian and international dishes, barcode scanning, saved meals, quick add and one-tap copying of yesterday's food.
+- **Vitamins, minerals and protein quality.** See iron, calcium, B12 and seven more against Indian (ICMR-NIN) targets, and how much of your protein your body can fully use: dal with rice counts for more than either alone.
 - **Your calories, your call.** Follow a weekly pace, or set your own daily calories and watch the macros, goal date and forecast follow.
 - **Recipe ideas** from the ingredients you have. List them or take a photo, and get recipes that fit what's left of your day.
-- **Unknown foods** are looked up with your own free Gemini or Groq key, then saved for offline use.
+- **Unknown dishes,** from ker sangri to shukto, are broken into ingredients with your own free Gemini or Groq key. Adjust the oil if you cook with less, and the dish is saved for offline use.
 
 ## Progress
 

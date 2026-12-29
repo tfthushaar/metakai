@@ -452,4 +452,10 @@ export const MIGRATIONS: string[] = [
   ALTER TABLE workouts ADD COLUMN external_id TEXT;
   CREATE INDEX workouts_external ON workouts (external_id);
   `,
+  `
+  -- Vitamins, minerals and amino acids as JSON: for the amount logged, and per 100 g for saved foods.
+  -- NULL means unknown, and so does any nutrient missing from the JSON.
+  ALTER TABLE log_entries ADD COLUMN nutrients TEXT;
+  ALTER TABLE custom_foods ADD COLUMN nutrients TEXT;
+  `,
 ];

@@ -4,8 +4,6 @@ Ideas from `docs/PLAN.md` with no implementation found in `app/src` on 2026-12-2
 
 ## Small
 
-- **Copy yesterday's meals**: log a whole meal or day again. Uses the existing log entries; no schema change.
-- **Dietary preferences**: recipe ideas already read `profile.dietary_prefs`, but onboarding always saves it empty. Add a way to set it.
 - **CSV export** of weight, food and workouts, next to the backup file.
 - **Plateau detection**: say when trend weight has stalled against the phase's planned rate, in the weekly check-in.
 

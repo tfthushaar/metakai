@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 
+import type { Nutrients } from '../../lib/nutrients';
 import { addCustomFood, listCustomFoods, type CustomFood } from '../../core/db/repo';
 
 /** Hands a scanned food back to the screen that opened the scanner. */
@@ -24,6 +25,23 @@ const num = (v: unknown) => {
   const n = typeof v === 'string' ? Number(v) : v;
   return typeof n === 'number' && Number.isFinite(n) && n >= 0 ? n : 0;
 };
+
+/** Open Food Facts gives every nutrient in grams per 100 g; these turn grams into the app's units. */
+const OFF_NUTRIENTS: [keyof Nutrients, string, number][] = [
+  ['satFat', 'saturated-fat', 1], ['sugar', 'sugars', 1], ['sodium', 'sodium', 1e3], ['iron', 'iron', 1e3], ['calcium', 'calcium', 1e3], ['zinc', 'zinc', 1e3], ['magnesium', 'magnesium', 1e3],
+  ['potassium', 'potassium', 1e3], ['vitC', 'vitamin-c', 1e3], ['vitA', 'vitamin-a', 1e6], ['vitB12', 'vitamin-b12', 1e6], ['folate', 'vitamin-b9', 1e6], ['vitD', 'vitamin-d', 4e7],
+];
+
+/** Labels list only a few nutrients. The rest stay unknown. */
+export function offNutrients(n: NonNullable<OffProduct['nutriments']>): Nutrients | null {
+  const out: Nutrients = {};
+  for (const [key, name, factor] of OFF_NUTRIENTS) {
+    const raw = n[`${name}_100g`];
+    // More than 100 g in 100 g is a typing mistake on the label page.
+    if (raw != null && raw !== '' && Number(raw) >= 0 && Number(raw) <= 100) out[key] = Number(raw) * factor;
+  }
+  return Object.keys(out).length ? out : null;
+}
 
 /** Finds a packaged food by barcode: saved foods first, then Open Food Facts (free, no key). */
 export async function lookupBarcode(code: string): Promise<CustomFood | null> {
@@ -58,5 +76,6 @@ export async function lookupBarcode(code: string): Promise<CustomFood | null> {
     servingName: servingGrams ? 'serving' : null,
     servingGrams,
     barcode: code,
+    nutrients: offNutrients(n),
   });
 }

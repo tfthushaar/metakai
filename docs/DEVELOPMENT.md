@@ -164,6 +164,12 @@ On iOS the leaderboards use Sign in with Apple. To revoke Apple sign-in when a p
 
 To test locally, create `cloud/.dev.vars` with `ID_PEPPER` and `DEV_AUTH=1`, run `npm run dev`, and point `app/.env.local` at it with `EXPO_PUBLIC_RANKS_DEV_TOKEN=dev:you`.
 
+### Nutrient data
+
+- **Ingredients:** `app/src/modules/food/data/ingredients.json` is generated. Edit `scripts/build-nutrients.mjs` and run `node scripts/build-nutrients.mjs <SR Legacy JSON>` with the "SR Legacy" JSON file from [USDA FoodData Central](https://fdc.nal.usda.gov/download-datasets) (public domain). The script's comments give the sources and the few values that don't come from USDA.
+- **Dishes:** `app/src/modules/food/dishes.ts` lists the raw ingredients in 100 g of each built-in food. Add an Indian dish there, in `NEW_DISHES`; its calories, macros and nutrients are worked out from the recipe.
+- **AI:** `aiMeal.ts` asks for a dish's ingredients and weights, and the app does the maths. An ingredient or nutrient that isn't known stays unknown and is never counted as zero.
+
 ## Project structure
 
 ```

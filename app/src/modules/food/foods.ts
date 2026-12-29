@@ -2,6 +2,9 @@
  * Built-in reference foods. Values are per 100 g (or 100 ml for drinks), rounded from
  * USDA FoodData Central and typical Indian home recipes. Mixed dishes are estimates.
  */
+import { scaleNutrients, type Nutrients } from '../../lib/nutrients';
+import { COOKED, NEW_DISHES, UNCOOKED } from './dishes';
+import { compose, recipe } from './ingredients';
 
 export interface Macros {
   kcal: number;
@@ -21,6 +24,8 @@ export interface Food {
   /** Unit used when no unit is given. */
   defaultUnit: string;
   liquid?: boolean;
+  /** Vitamins, minerals and amino acids per 100 g, when known. */
+  nutrients?: Nutrients | null;
 }
 
 export const DEFAULT_UNIT_GRAMS: Record<string, number> = {
@@ -61,7 +66,7 @@ function f(
   return { id, name, aliases, per100: { kcal, protein, carbs, fat, fiber }, units, defaultUnit, liquid };
 }
 
-export const FOODS: Food[] = [
+const BASE_FOODS: Food[] = [
   // Meat, fish, eggs
   f('chicken_breast_cooked', 'Chicken breast (cooked)', ['chicken breast', 'grilled chicken', 'boiled chicken', 'chicken', 'cooked chicken breast'], [165, 31, 0, 3.6, 0], { piece: 170 }, 'serving'),
   f('chicken_breast_raw', 'Chicken breast (raw)', ['raw chicken breast', 'raw chicken'], [120, 22.5, 0, 2.6, 0], { piece: 220 }),
@@ -231,6 +236,35 @@ export const FOODS: Food[] = [
   f('ice_cream', 'Ice cream (vanilla)', ['ice cream', 'icecream'], [207, 3.5, 23.6, 11, 0.7], { scoop: 65, cup: 130 }, 'scoop'),
   f('coconut_chutney', 'Coconut chutney', ['chutney'], [206, 3, 8, 18, 4], { tbsp: 20 }, 'tbsp'),
 ];
+
+const round1 = (n: number) => Math.round(n * 10) / 10;
+
+export const FOODS: Food[] = [
+  ...BASE_FOODS.map((food) => {
+    const text = COOKED[food.id] ?? UNCOOKED[food.id];
+    return text ? { ...food, nutrients: compose(recipe(text), food.id in COOKED).nutrients } : food;
+  }),
+  ...NEW_DISHES.map((d): Food => {
+    const { macros: m, nutrients } = compose(recipe(d.recipe));
+    return {
+      id: d.id,
+      name: d.name,
+      aliases: d.aliases,
+      per100: { kcal: Math.round(m.kcal), protein: round1(m.protein), carbs: round1(m.carbs), fat: round1(m.fat), fiber: round1(m.fiber) },
+      units: d.units ?? {},
+      defaultUnit: d.defaultUnit,
+      nutrients,
+    };
+  }),
+];
+
+const BY_ID = new Map(FOODS.map((x) => [x.id, x]));
+
+/** Nutrients in `grams` of a built-in food, for entries logged before the app stored them. */
+export function builtInNutrients(id: string | null, grams: number | null): Nutrients | null {
+  const n = id && grams ? BY_ID.get(id)?.nutrients : null;
+  return n ? scaleNutrients(n, grams! / 100) : null;
+}
 
 export function macrosFor(per100: Macros, grams: number): Macros {
   const k = grams / 100;
