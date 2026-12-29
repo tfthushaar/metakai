@@ -5,7 +5,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { pickAndRestoreBackup } from '../../core/backup';
 import { getActivePhase, getProfile } from '../../core/db/repo';
-import { connectDrive, restoreFromDrive } from '../../core/drive';
+import { connectDrive } from '../../core/drive';
+import { startWithDrive } from '../../core/signInReturn';
 import { useSettings } from '../../core/store/settings';
 import { useTheme } from '../../core/theme/ThemeProvider';
 import { SPACE } from '../../core/theme/typography';
@@ -44,12 +45,9 @@ export default function Welcome() {
     setRestoring('drive');
     try {
       const email = await connectDrive();
-      if (!email) return;
-      setSettings({ drive: { ...useSettings.getState().drive, email } });
-      if (await restoreFromDrive()) finishRestore();
-      else toast(`No Metakai backup found in ${email}'s Drive.`);
+      if (email) await startWithDrive(email);
     } catch (e) {
-      toast(e instanceof Error ? e.message : 'Could not restore from Google Drive.');
+      toast(e instanceof Error ? e.message : 'Could not sign in with Google.');
     } finally {
       setRestoring(null);
     }
@@ -87,10 +85,10 @@ export default function Welcome() {
 
       <Animated.View entering={enterUp(5)} style={styles.actions}>
         <Button title="Get started" onPress={() => setSettings({ authMode: 'guest' })} />
-        <Button title="Restore from Google Drive" variant="gray" icon="cloud" onPress={fromDrive} loading={restoring === 'drive'} disabled={restoring != null} />
+        <Button title="Sign in with Google" variant="gray" icon="cloud" onPress={fromDrive} loading={restoring === 'drive'} disabled={restoring != null} />
         <Button title="Restore from a backup file" variant="plain" onPress={fromFile} loading={restoring === 'file'} disabled={restoring != null} />
         <Text variant="footnote" tone="tertiary" align="center">
-          No account needed. Your data stays on this phone, with optional backup to your own Google Drive.
+          No account needed. Sign in to see the same data on your phone and laptop, kept in your own Google Drive.
         </Text>
       </Animated.View>
     </View>

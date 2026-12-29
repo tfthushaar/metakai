@@ -23,7 +23,7 @@ export interface Recipe {
   uses: string[];
   missing: string[];
   steps: string[];
-  perServing: { kcal: number; protein: number; carbs: number; fat: number };
+  perServing: { kcal: number; protein: number; carbs: number; fat: number; fiber: number };
 }
 
 export const RECIPE_SYSTEM = `You suggest simple, realistic recipes from the ingredients someone already has.
@@ -51,8 +51,8 @@ export const RECIPE_SCHEMA = {
           steps: { type: 'array', items: { type: 'string' } },
           perServing: {
             type: 'object',
-            properties: { kcal: { type: 'number' }, protein: { type: 'number' }, carbs: { type: 'number' }, fat: { type: 'number' } },
-            required: ['kcal', 'protein', 'carbs', 'fat'],
+            properties: { kcal: { type: 'number' }, protein: { type: 'number' }, carbs: { type: 'number' }, fat: { type: 'number' }, fiber: { type: 'number' } },
+            required: ['kcal', 'protein', 'carbs', 'fat', 'fiber'],
           },
         },
         required: ['title', 'minutes', 'servings', 'uses', 'missing', 'steps', 'perServing'],
@@ -63,7 +63,7 @@ export const RECIPE_SCHEMA = {
 };
 
 export const RECIPE_SHAPE =
-  '{"recipes": [{"title": string, "minutes": number, "servings": number, "uses": [string], "missing": [string], "steps": [string], "perServing": {"kcal": number, "protein": number, "carbs": number, "fat": number}}]}';
+  '{"recipes": [{"title": string, "minutes": number, "servings": number, "uses": [string], "missing": [string], "steps": [string], "perServing": {"kcal": number, "protein": number, "carbs": number, "fat": number, "fiber": number}}]}';
 
 export const INGREDIENTS_SYSTEM = `You list the food ingredients you can see in the photos.
 Rules:
@@ -125,7 +125,7 @@ export function parseRecipes(raw: string): Recipe[] {
         uses: list(r?.uses, 15),
         missing: list(r?.missing, 6),
         steps: list(r?.steps, 6, 200),
-        perServing: { kcal: num(macros.kcal, 2000), protein: num(macros.protein, 200), carbs: num(macros.carbs, 300), fat: num(macros.fat, 200) },
+        perServing: { kcal: num(macros.kcal, 2000), protein: num(macros.protein, 200), carbs: num(macros.carbs, 300), fat: num(macros.fat, 200), fiber: num(macros.fiber, 100) },
       };
     })
     .filter((r: Recipe) => r.title && r.steps.length > 0 && r.perServing.kcal > 0)

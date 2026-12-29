@@ -1,4 +1,6 @@
+import { scaleNutrients, type Nutrients } from '../../lib/nutrients';
 import { DEFAULT_UNIT_GRAMS, FOODS, macrosFor, type Food, type Macros } from './foods';
+import { compose, type Part } from './ingredients';
 
 export type Confidence = 'high' | 'medium' | 'low' | 'none';
 
@@ -12,6 +14,10 @@ export interface ParsedItem {
   grams: number;
   macros: Macros;
   confidence: Confidence;
+  /** The food shown is only the nearest one: part of what was typed didn't match. */
+  partial?: boolean;
+  /** Raw ingredients in this amount, when AI worked the dish out. */
+  parts?: Part[];
 }
 
 export type MealHint = 'breakfast' | 'lunch' | 'dinner' | 'snacks' | null;
@@ -52,7 +58,15 @@ const NUMBER_WORDS: Record<string, number> = {
   nine: 9, ten: 10, eleven: 11, twelve: 12, half: 0.5, quarter: 0.25, couple: 2, few: 3,
 };
 
-const FILLER = new Set(['of', 'some', 'the', 'my', 'fresh', 'homemade', 'plain', 'x', 'about', 'around', 'approx']);
+const FILLER = new Set(['of', 'some', 'the', 'my', 'fresh', 'homemade', 'plain', 'x', 'about', 'around', 'approx', 'ki', 'ka', 'ke', 'cooked', 'style', 'indian']);
+
+/** Common spellings of the same word. */
+const SPELLINGS: Record<string, string> = {
+  sabji: 'sabzi', subzi: 'sabzi', subji: 'sabzi', sabjee: 'sabzi', gobhi: 'gobi', ghobi: 'gobi', mutter: 'matar', muttar: 'matar', mattar: 'matar', mutar: 'matar',
+  bhendi: 'bhindi', daal: 'dal', dhal: 'dal', parantha: 'paratha', prantha: 'paratha', cheela: 'chilla', chila: 'chilla', chhole: 'chole', cholay: 'chole',
+  brinjal: 'baingan', baigan: 'baingan', eggplant: 'baingan', tori: 'turai', toori: 'turai', torai: 'turai', louki: 'lauki', loki: 'lauki', ghia: 'lauki', ghiya: 'lauki', kadhai: 'kadai', karahi: 'kadai',
+  bhurjee: 'bhurji', panir: 'paneer', soyabean: 'soya', soy: 'soya', alu: 'aloo', allu: 'aloo', khichri: 'khichdi', jackfruit: 'kathal', makke: 'makki', makkai: 'makki', chapathi: 'chapati',
+};
 
 function stem(word: string): string {
   if (word.length > 4 && word.endsWith('oes')) return word.slice(0, -2);
@@ -66,7 +80,8 @@ const tokenize = (text: string) =>
     .replace(/[^a-z0-9\s]/g, ' ')
     .split(/\s+/)
     .filter(Boolean)
-    .map(stem);
+    .map(stem)
+    .map((t) => SPELLINGS[t] ?? t);
 
 interface Candidate {
   food: Food;
@@ -94,19 +109,31 @@ function scoreTokens(input: string[], alias: string[]): number {
   return score;
 }
 
-export function matchFood(name: string, extra: Food[] = []): { food: Food; score: number } | null {
+export interface Match {
+  food: Food;
+  score: number;
+  /** Words were left over: "tinda sabzi" found "sabzi". The food may be a different one. */
+  partial: boolean;
+}
+
+export function matchFood(name: string, extra: Food[] = []): Match | null {
   const input = tokenize(name).filter((t) => !FILLER.has(t));
   if (input.length === 0) return null;
   const index = extra.length ? [...buildIndex(extra), ...BUILTIN_INDEX] : BUILTIN_INDEX;
   const wantsRaw = input.includes('raw');
-  let best: { food: Food; score: number } | null = null;
+  let best: Match | null = null;
   for (const c of index) {
-    let score = Math.max(...c.tokens.map((t) => scoreTokens(input, t)));
+    let score = 0;
+    let alias: string[] = [];
+    for (const t of c.tokens) {
+      const s = scoreTokens(input, t);
+      if (s > score) [score, alias] = [s, t];
+    }
     if (score === 0) continue;
     const isRaw = c.food.id.includes('raw');
     if (isRaw && !wantsRaw) score -= 0.15;
     if (!isRaw && wantsRaw && FOODS.some((f) => f.id === c.food.id.replace('cooked', 'raw'))) score -= 0.15;
-    if (!best || score > best.score) best = { food: c.food, score };
+    if (!best || score > best.score) best = { food: c.food, score, partial: input.some((t) => t !== 'raw' && !alias.includes(t)) };
   }
   return best && best.score >= 0.5 ? best : null;
 }
@@ -294,7 +321,7 @@ export function parseMeal(text: string, extraFoods: Food[] = []): { items: Parse
     const match = matchFood(name, extraFoods);
     items.push(
       match
-        ? resolveItem(segment, match.food, quantity, unit, match.score)
+        ? { ...resolveItem(segment, match.food, quantity, unit, match.partial ? Math.min(match.score, 0.6) : match.score), partial: match.partial }
         : { ...resolveItem(segment, null, quantity, unit), name: titleCase(nameTokens) },
     );
   }
@@ -306,7 +333,25 @@ export function withQuantity(item: ParsedItem, quantity: number, unit: string): 
   if (!item.food) return { ...item, quantity, unit };
   const unitGrams = item.food.units[unit] ?? DEFAULT_UNIT_GRAMS[unit] ?? DEFAULT_UNIT_GRAMS.serving;
   const grams = quantity * unitGrams;
-  return { ...item, quantity, unit, grams, macros: macrosFor(item.food.per100, grams) };
+  const parts = item.parts?.map((p) => ({ ...p, grams: item.grams > 0 ? (p.grams * grams) / item.grams : p.grams }));
+  return { ...item, quantity, unit, grams, macros: macrosFor(item.food.per100, grams), ...(parts && { parts }) };
+}
+
+/** Vitamins, minerals and amino acids in an item, or null when its food has no data. */
+export const itemNutrients = (item: ParsedItem): Nutrients | null => (item.food?.nutrients ? scaleNutrients(item.food.nutrients, item.grams / 100) : null);
+
+/** Recalculates a dish after one of its ingredients changes, such as less oil. The cooked weight stays the same. */
+export function withPart(item: ParsedItem, index: number, grams: number): ParsedItem {
+  if (!item.food || !item.parts || item.grams <= 0) return item;
+  const parts = item.parts.map((p, i) => (i === index ? { ...p, grams: Math.max(0, grams) } : p));
+  const { macros, nutrients } = compose(parts);
+  const k = 100 / item.grams;
+  const food: Food = {
+    ...item.food,
+    per100: { kcal: macros.kcal * k, protein: macros.protein * k, carbs: macros.carbs * k, fat: macros.fat * k, fiber: macros.fiber * k },
+    nutrients: nutrients && scaleNutrients(nutrients, k),
+  };
+  return { ...item, food, parts, macros };
 }
 
 /** Units that make sense for a food: its own units first, then mass units. */

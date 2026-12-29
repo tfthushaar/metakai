@@ -200,6 +200,9 @@ export default function RoutineEditor() {
       <View style={{ gap: SPACE.sm, marginTop: SPACE.lg }}>
         <Button title="Add exercises" icon="plus" variant="tinted" onPress={addExercises} />
         {id && items.length > 0 && <Button title={active ? 'Finish your current workout first' : 'Start workout'} icon="play" onPress={start} disabled={!!active} />}
+        {id && items.length > 0 && (
+          <Button title="Share routine" icon="share" variant="gray" onPress={() => router.push({ pathname: '/share-card', params: { kind: 'routine', id } })} />
+        )}
         {id && <Button title="Delete routine" variant="plain" size="md" onPress={remove} />}
       </View>
     </Screen>

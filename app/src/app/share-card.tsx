@@ -1,9 +1,7 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import * as Sharing from 'expo-sharing';
 import { useMemo, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { captureRef } from 'react-native-view-shot';
 
 import { useBody } from '../core/goals/useBody';
 import { useTheme } from '../core/theme/ThemeProvider';
@@ -15,8 +13,11 @@ import { ageGradeLabel, RANK_GROUP_LABEL } from '../lib/ranks';
 import { readAchievements } from '../modules/achievements/repo';
 import { AchievementBadge, CATEGORY_COLOR, TierBadge } from '../modules/ranks/components';
 import { currentPhysiqueRank, currentRunRank } from '../modules/ranks/repo';
-import { CARD, ShareCard, type ShareStat } from '../modules/ranks/ShareCard';
+import { CARD, DonutHero, ShareCard, type ShareStat } from '../modules/ranks/ShareCard';
 import { usePerson } from '../modules/ranks/usePerson';
+import { dietCard, routineCard, splitCard, workoutCard } from '../modules/share/cards';
+import { shareView } from '../modules/share/shareImage';
+import { useUnits } from '../modules/workouts/components';
 import { Button } from '../ui/Button';
 import { haptic } from '../ui/haptics';
 import type { IconName } from '../ui/Icon';
@@ -25,7 +26,8 @@ import { PressableScale } from '../ui/PressableScale';
 import { Text } from '../ui/Text';
 import { toast } from '../ui/Toast';
 
-type Kind = 'achievement' | 'physique' | 'run';
+/** `id` is the day for a diet card. */
+type Kind = 'achievement' | 'physique' | 'run' | 'diet' | 'workout' | 'routine' | 'split';
 
 export default function ShareCardScreen() {
   const { colors } = useTheme();
@@ -34,6 +36,7 @@ export default function ShareCardScreen() {
   const { width } = useWindowDimensions();
   const { kind = 'achievement', id } = useLocalSearchParams<{ kind?: Kind; id?: string }>();
   const person = usePerson();
+  const units = useUnits();
   const { targets } = useBody();
   const cardRef = useRef<View>(null);
   const [busy, setBusy] = useState(false);
@@ -41,6 +44,35 @@ export default function ShareCardScreen() {
   const today = formatLong(dateKey());
 
   const content = useMemo(() => {
+    if (kind === 'diet') {
+      const c = dietCard(id ?? dateKey());
+      if (!c) return null;
+      const palette = [colors.accent, CARD.text, CARD.tertiary];
+      return {
+        ...c,
+        shareable: true,
+        hero: <DonutHero size={cardWidth * 0.42} parts={c.shares.map((share, i) => ({ share, color: palette[i] }))} value={c.kcal.toLocaleString('en-US')} caption="kcal" />,
+        stats: c.stats.map((s, i): ShareStat => ({ ...s, color: palette[i] })),
+        footnote: undefined,
+        extra: null,
+      };
+    }
+    if (kind === 'workout' || kind === 'routine' || kind === 'split') {
+      const c = !id ? null : kind === 'workout' ? workoutCard(id, units) : kind === 'routine' ? routineCard(id) : splitCard(id);
+      if (!c) return null;
+      const record = c.sections.some((s) => s.rows.some((r) => r.highlight));
+      return {
+        ...c,
+        shareable: true,
+        hero: (
+          <View style={[styles.hero, { backgroundColor: colors.accent }]}>
+            <Icon name={record ? 'trophy' : 'dumbbell'} size={32} color={colors.onAccent} strokeWidth={2.4} />
+          </View>
+        ),
+        footnote: undefined,
+        extra: null,
+      };
+    }
     if (kind === 'achievement') {
       const a = readAchievements(person, targets?.protein ?? null).find((x) => x.def.id === id);
       if (!a) return null;
@@ -98,16 +130,16 @@ export default function ShareCardScreen() {
       footnote: today,
       extra: null,
     };
-  }, [kind, id, person, targets?.protein, cardWidth, today]);
+  }, [kind, id, person, targets?.protein, cardWidth, today, units, colors]);
 
   const share = async () => {
     if (!cardRef.current) return;
     setBusy(true);
     try {
-      const uri = await captureRef(cardRef, { format: 'png', quality: 1, result: 'tmpfile', width: 1080 });
+      const result = await shareView(cardRef, `metakai-${kind}.png`);
       haptic.success();
-      if (await Sharing.isAvailableAsync()) await Sharing.shareAsync(uri, { mimeType: 'image/png', dialogTitle: 'Share card' });
-      else toast('Sharing is not available on this device');
+      if (result === 'saved') toast('Image saved to your downloads');
+      else if (result === 'unavailable') toast('Sharing is not available on this device');
     } catch (e) {
       toast(e instanceof Error ? e.message : 'Could not create the image');
     } finally {
@@ -133,6 +165,7 @@ export default function ShareCardScreen() {
             subtitle={content.subtitle}
             hero={content.hero}
             stats={content.stats}
+            sections={'sections' in content ? content.sections : undefined}
             footnote={content.footnote}
           >
             {content.extra}
@@ -160,6 +193,7 @@ const styles = StyleSheet.create({
   headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', alignSelf: 'stretch', marginBottom: SPACE.lg },
   close: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
   footer: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: SPACE.lg, paddingTop: SPACE.md, borderTopWidth: StyleSheet.hairlineWidth },
+  hero: { width: 72, height: 72, borderRadius: 36, alignItems: 'center', justifyContent: 'center' },
   badgeRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 6, marginTop: SPACE.lg },
   miniBadge: { alignItems: 'center', width: '18%', gap: 2 },
 });

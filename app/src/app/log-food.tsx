@@ -10,11 +10,12 @@ import { useQuery } from '../core/db/useQuery';
 import { useTheme } from '../core/theme/ThemeProvider';
 import { RADIUS, SPACE, TYPE } from '../core/theme/typography';
 import { dateKey } from '../lib/dates';
+import { scaleNutrients } from '../lib/nutrients';
 import { parseWithAi } from '../modules/food/ai';
 import { MacroInline } from '../modules/food/components';
 import type { Food } from '../modules/food/foods';
 import { deleteSavedMeal, listSavedMeals, saveMeal, type SavedMeal } from '../modules/food/savedMeals';
-import { formatAmount, parseMeal, resolveItem, sumMacros, unitOptions, withQuantity, type ParsedItem } from '../modules/food/parse';
+import { formatAmount, itemNutrients, parseMeal, resolveItem, sumMacros, unitOptions, withPart, withQuantity, type ParsedItem } from '../modules/food/parse';
 import { useScanHandoff } from '../modules/food/barcode';
 import { Button } from '../ui/Button';
 import { Chip } from '../ui/Chip';
@@ -50,9 +51,9 @@ function ItemRow({ item, onChange, onRemove }: { item: ParsedItem; onChange: (it
   const units = unitOptions(item.food);
   const step = stepFor(item.unit);
   const dot = { high: colors.success, medium: colors.warning, low: colors.warning, none: colors.danger }[item.confidence];
-  const label = item.food?.id.startsWith('ai:') ? 'AI estimate' : item.confidence === 'none' ? 'Not found · enter calories' : null;
+  const label = item.food?.id.startsWith('ai:') ? 'AI estimate' : item.confidence === 'none' ? 'Not found · enter calories' : item.partial ? 'Closest match' : null;
 
-  const setManual = (key: 'kcal' | 'protein' | 'carbs' | 'fat', text: string) => {
+  const setManual = (key: 'kcal' | 'protein' | 'carbs' | 'fat' | 'fiber', text: string) => {
     const v = Number(text.replace(',', '.')) || 0;
     onChange({ ...item, macros: { ...item.macros, [key]: v } });
   };
@@ -62,18 +63,20 @@ function ItemRow({ item, onChange, onRemove }: { item: ParsedItem; onChange: (it
       <PressableScale onPress={() => setExpanded((e) => !e)} scaleTo={0.99} style={styles.itemHeader}>
         <View style={[styles.dot, { backgroundColor: dot }]} />
         <View style={{ flex: 1, gap: 2 }}>
-          <Text variant="headline" numberOfLines={1}>
-            {item.name}
-          </Text>
-          <Text variant="footnote" tone="secondary" numberOfLines={1}>
-            {`${formatAmount(item.quantity, item.unit)}${item.grams && item.unit !== 'g' && item.unit !== 'ml' ? ` · ${Math.round(item.grams)} ${item.food?.liquid ? 'ml' : 'g'}` : ''}${label ? ` · ${label}` : ''}`}
-          </Text>
-        </View>
-        <View style={{ alignItems: 'flex-end' }}>
-          <Text variant="headline" tabular>
-            {Math.round(item.macros.kcal)}
-          </Text>
-          <MacroInline macros={item.macros} showKcal={false} />
+          <View style={styles.itemLine}>
+            <Text variant="headline" numberOfLines={1} style={{ flex: 1 }}>
+              {item.name}
+            </Text>
+            <Text variant="headline" tabular>
+              {Math.round(item.macros.kcal)}
+            </Text>
+          </View>
+          <View style={styles.itemLine}>
+            <Text variant="footnote" tone="secondary" numberOfLines={1} style={{ flex: 1 }}>
+              {`${formatAmount(item.quantity, item.unit)}${item.grams && item.unit !== 'g' && item.unit !== 'ml' ? ` · ${Math.round(item.grams)} ${item.food?.liquid ? 'ml' : 'g'}` : ''}${label ? ` · ${label}` : ''}`}
+            </Text>
+            <MacroInline macros={item.macros} showKcal={false} />
+          </View>
         </View>
       </PressableScale>
 
@@ -121,10 +124,36 @@ function ItemRow({ item, onChange, onRemove }: { item: ParsedItem; onChange: (it
                   />
                 ))}
               </ScrollView>
+              {item.parts && (
+                <View style={{ gap: SPACE.sm }}>
+                  <Text variant="footnote" tone="secondary">
+                    Raw ingredients in this portion. Oil is the hardest to guess, so check it.
+                  </Text>
+                  {item.parts.map((p, i) => {
+                    const by = p.grams < 20 ? 1 : 5;
+                    return (
+                      <View key={`${p.name}-${i}`} style={styles.partRow}>
+                        <Text variant="subhead" numberOfLines={1} style={{ flex: 1 }}>
+                          {p.name.charAt(0).toUpperCase() + p.name.slice(1)}
+                        </Text>
+                        <PressableScale accessibilityLabel={`Less ${p.name}`} feedback="selection" hitSlop={6} onPress={() => onChange(withPart(item, i, p.grams - by))} style={[styles.partButton, { backgroundColor: colors.fill }]}>
+                          <Icon name="minus" size={14} color={colors.text} />
+                        </PressableScale>
+                        <Text variant="subhead" tabular align="center" style={{ width: 56 }}>
+                          {`${p.grams < 10 ? +p.grams.toFixed(1) : Math.round(p.grams)} g`}
+                        </Text>
+                        <PressableScale accessibilityLabel={`More ${p.name}`} feedback="selection" hitSlop={6} onPress={() => onChange(withPart(item, i, p.grams + by))} style={[styles.partButton, { backgroundColor: colors.fill }]}>
+                          <Icon name="plus" size={14} color={colors.text} />
+                        </PressableScale>
+                      </View>
+                    );
+                  })}
+                </View>
+              )}
             </>
           ) : (
             <View style={styles.manualGrid}>
-              {(['kcal', 'protein', 'carbs', 'fat'] as const).map((k) => (
+              {(['kcal', 'protein', 'carbs', 'fat', 'fiber'] as const).map((k) => (
                 <View key={k} style={{ flex: 1, gap: 4 }}>
                   <Text variant="caption" tone="secondary">
                     {k === 'kcal' ? 'kcal' : `${k[0].toUpperCase()}${k.slice(1)} g`}
@@ -158,6 +187,7 @@ function entryToItem(e: LogEntry): ParsedItem {
     per100: { kcal: e.kcal * k, protein: e.protein * k, carbs: e.carbs * k, fat: e.fat * k, fiber: e.fiber * k },
     units: { [e.unit]: grams / Math.max(e.quantity, 0.01), g: 1 },
     defaultUnit: e.unit,
+    nutrients: e.nutrients && scaleNutrients(e.nutrients, k),
   };
   return {
     key: `hist-${e.id}-${Date.now()}`,
@@ -202,6 +232,7 @@ export default function LogFood() {
         per100: { kcal: c.kcal, protein: c.protein, carbs: c.carbs, fat: c.fat, fiber: c.fiber },
         units: (c.servingName && c.servingGrams ? { [c.servingName]: c.servingGrams, serving: c.servingGrams } : {}) as Record<string, number>,
         defaultUnit: c.servingName && c.servingGrams ? c.servingName : 'g',
+        nutrients: c.nutrients,
       })),
     [customFoods],
   );
@@ -276,6 +307,7 @@ export default function LogFood() {
       fiber: i.macros.fiber,
       source: !i.food ? 'custom' : i.food.id.startsWith('ai:') ? 'ai' : i.food.id.startsWith('custom:') ? 'custom' : 'local',
       rawInput: text.trim() || null,
+      nutrients: itemNutrients(i),
     }));
   };
 
@@ -303,6 +335,7 @@ export default function LogFood() {
         per100: { kcal: it.kcal * k, protein: it.protein * k, carbs: it.carbs * k, fat: it.fat * k, fiber: it.fiber * k },
         units: { [it.unit]: grams / Math.max(it.quantity, 0.01), g: 1 },
         defaultUnit: it.unit,
+        nutrients: it.nutrients && scaleNutrients(it.nutrients, k),
       };
       return {
         key: `saved-${meal.id}-${i}-${Date.now()}`,
@@ -326,7 +359,7 @@ export default function LogFood() {
     for (const i of items) {
       if (!i.food?.id.startsWith('ai:') || known.has(i.food.name.toLowerCase())) continue;
       const [unit, grams] = Object.entries(i.food.units)[0] ?? [];
-      addCustomFood({ name: i.food.name, ...i.food.per100, servingName: unit ?? null, servingGrams: grams ?? null, barcode: null });
+      addCustomFood({ name: i.food.name, ...i.food.per100, servingName: unit ?? null, servingGrams: grams ?? null, barcode: null, nutrients: i.food.nutrients });
       known.add(i.food.name.toLowerCase());
     }
     haptic.success();
@@ -384,6 +417,7 @@ export default function LogFood() {
                     per100: { kcal: food.kcal, protein: food.protein, carbs: food.carbs, fat: food.fat, fiber: food.fiber },
                     units: (food.servingGrams ? { serving: food.servingGrams, g: 1 } : { g: 1 }) as Record<string, number>,
                     defaultUnit: food.servingGrams ? 'serving' : 'g',
+                    nutrients: food.nutrients,
                   };
                   setExtraItems((list) => [...list, resolveItem(food.name, f, food.servingGrams ? 1 : 100, food.servingGrams ? 'serving' : 'g')]);
                   haptic.success();
@@ -403,7 +437,7 @@ export default function LogFood() {
               </Text>
             ) : (
               <Text variant="footnote" tone="tertiary" style={{ flex: 1 }}>
-                Matched offline as you type.
+                {canUseAi && items.some((i) => i.partial) ? 'Not quite the right dish? Try AI.' : 'Matched offline as you type.'}
               </Text>
             )}
             {canUseAi && (
@@ -501,6 +535,7 @@ export default function LogFood() {
 }
 
 const styles = StyleSheet.create({
+  itemLine: { flexDirection: 'row', alignItems: 'baseline', gap: SPACE.sm },
   header: { paddingHorizontal: SPACE.lg, gap: SPACE.md, paddingBottom: SPACE.sm },
   grabber: { alignSelf: 'center', width: 36, height: 5, borderRadius: 3, opacity: 0.5 },
   headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
@@ -516,6 +551,8 @@ const styles = StyleSheet.create({
   stepperRow: { flexDirection: 'row', alignItems: 'center', gap: SPACE.md },
   stepButton: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   qtyInput: { flex: 1, textAlign: 'center', borderRadius: RADIUS.md, height: 48, paddingVertical: 0 },
+  partRow: { flexDirection: 'row', alignItems: 'center', gap: SPACE.sm },
+  partButton: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   manualGrid: { flexDirection: 'row', gap: SPACE.sm },
   manualInput: { borderRadius: RADIUS.sm, height: 44, paddingHorizontal: 10, paddingVertical: 0 },
   footer: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: SPACE.lg, paddingTop: SPACE.md, gap: SPACE.md, borderTopWidth: StyleSheet.hairlineWidth },

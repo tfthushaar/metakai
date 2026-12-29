@@ -19,12 +19,14 @@ import { prepareDb } from '../core/db/engine';
 import { useSignInReturn } from '../core/signInReturn';
 import { useSettings } from '../core/store/settings';
 import { ThemeProvider, useTheme } from '../core/theme/ThemeProvider';
-import { ToastHost } from '../ui/Toast';
+import { toast, ToastHost } from '../ui/Toast';
+import '../ui/webAlert';
 import { AppLockGate } from '../core/AppLock';
 import { onNotificationOpened } from '../core/notify';
 import { syncReminders } from '../core/reminders';
 import { backfillWorkoutCalories } from '../modules/workouts/repo';
-import { flushDrive, syncDrive, watchForChanges } from '../core/drive';
+import { connectDrive, flushDrive, POLL_MS, syncDrive, useDrive, watchForChanges } from '../core/drive';
+import { renewGoogleSignIn } from '../core/google';
 import { useWidgetRefresh } from '../widgets/refresh';
 import { useWatchAutoSync } from '../modules/wearables/sync';
 import { restoreRecording } from '../modules/gps/tracker';
@@ -42,21 +44,35 @@ function startup() {
 }
 if (Platform.OS !== 'web') startup();
 
-function useDriveBackup() {
+function useDriveSync() {
   const enabled = useSettings((s) => s.drive.enabled);
+  const attention = useDrive((s) => s.attention);
+
   useEffect(() => {
     if (!enabled) return;
-    syncDrive();
+    const catchUp = async (launch: boolean) => {
+      if (!(await renewGoogleSignIn(launch))) syncDrive({ quiet: !launch });
+    };
+    catchUp(true);
     const unwatch = watchForChanges();
+    const poll = setInterval(() => {
+      if (AppState.currentState === 'active') syncDrive({ quiet: true });
+    }, POLL_MS);
     const sub = AppState.addEventListener('change', (state) => {
       if (state === 'background') flushDrive();
-      if (state === 'active') syncDrive();
+      if (state === 'active') catchUp(false);
     });
     return () => {
       unwatch();
+      clearInterval(poll);
       sub.remove();
     };
   }, [enabled]);
+
+  useEffect(() => {
+    if (!attention) return;
+    toast(attention.message, attention.signIn ? { label: 'Sign in', onPress: () => connectDrive().catch(() => {}) } : undefined);
+  }, [attention]);
 }
 
 // Links from widgets and notifications that open a screen directly still have the tabs underneath.
@@ -83,7 +99,7 @@ function RootStack() {
   const { colors, dark } = useTheme();
   useNotificationLinks();
   useSignInReturn();
-  useDriveBackup();
+  useDriveSync();
   useWatchAutoSync();
   useWidgetRefresh();
   const authMode = useSettings((s) => s.authMode);
@@ -120,6 +136,7 @@ function RootStack() {
           <Stack.Screen name="quick-add" options={modal} />
           <Stack.Screen name="log-entry" options={modal} />
           <Stack.Screen name="recipes" />
+          <Stack.Screen name="nutrients" />
           <Stack.Screen name="workout" options={{ animation: 'slide_from_bottom', gestureEnabled: false }} />
           <Stack.Screen name="workout-summary" />
           <Stack.Screen name="exercises" options={{ animation: 'slide_from_bottom' }} />

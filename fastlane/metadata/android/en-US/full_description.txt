@@ -3,6 +3,7 @@ Metakai is a private fitness tracker for people who want to change their body wi
 <b>Eat to your goal</b>
 • Calorie and macro targets for cutting, lean bulking, recomp or maintenance
 • Log meals in plain words, scan barcodes or quick add calories
+• Fiber, vitamins, minerals and protein quality, with Indian dishes broken down by ingredient
 • Adaptive targets that learn your real maintenance from your weigh-ins
 • Optional AI food analysis with your own free Gemini or Groq key
 
@@ -17,7 +18,7 @@ Metakai is a private fitness tracker for people who want to change their body wi
 • Trend weight, goal date predictions and weekly check-ins
 • Measurements, body fat, progress photos and milestone cards
 • Physique and Run passes that rank your strength and running against people like you
-• Achievements you can share as cards
+• Share cards for a day's food, a workout, a routine, your split and achievements
 • Optional leaderboards by sex, age, weight class, height, country or friends
 
 <b>Connect your watch</b>
@@ -39,7 +40,7 @@ Metakai is a private fitness tracker for people who want to change their body wi
 <b>Private by design</b>
 • No account needed; your data stays on your phone
 • This build contains no Google Play services, Firebase or other proprietary libraries
-• Optional online services, only when you turn them on: backup to your own Google Drive (you sign in in your browser), barcode lookups from Open Food Facts, AI food analysis with your own key, and the leaderboards, which share only a display name, rounded stats and scores
+• Optional online services, only when you turn them on: sync between your devices through your own Google Drive (you sign in in your browser), barcode lookups from Open Food Facts, AI food analysis with your own key, and the leaderboards, which share only a display name, rounded stats and scores
 • Exercise demo images load from a public CDN
 
 Metakai gives estimates for general fitness, not medical advice.

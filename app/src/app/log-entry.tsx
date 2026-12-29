@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Alert, KeyboardAvoidingView, Platform, StyleSheet, View } from 'react-native';
 
 import { deleteLogEntry, getLogEntry, MEAL_SLOTS, updateLogEntry, type MealSlot } from '../core/db/repo';
+import { scaleNutrients } from '../lib/nutrients';
 import { useQuery } from '../core/db/useQuery';
 import { useTheme } from '../core/theme/ThemeProvider';
 import { RADIUS, SPACE } from '../core/theme/typography';
@@ -81,6 +82,7 @@ export default function LogEntryEdit() {
       carbs: current.carbs,
       fat: current.fat,
       fiber: current.fiber,
+      ...(entry.nutrients && entry.quantity > 0 && { nutrients: scaleNutrients(entry.nutrients, current.quantity / entry.quantity) }),
     });
     haptic.success();
     toast('Item updated');

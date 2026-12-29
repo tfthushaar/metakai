@@ -1,5 +1,6 @@
 import type { ActivityLevel, Sex } from '../../lib/energy';
 import type { Experience, GoalType } from '../../lib/goals';
+import { parseNutrients, type Nutrients } from '../../lib/nutrients';
 import type { MacroTargets } from '../../lib/targets';
 import { getDb, newId, notify, nowIso } from './database';
 
@@ -69,6 +70,8 @@ export interface LogEntry {
   source: 'local' | 'ai' | 'custom' | 'quick';
   rawInput: string | null;
   createdAt: string;
+  /** In the amount logged; null or missing when not known. */
+  nutrients?: Nutrients | null;
 }
 
 export interface CustomFood {
@@ -82,6 +85,8 @@ export interface CustomFood {
   servingName: string | null;
   servingGrams: number | null;
   barcode?: string | null;
+  /** Per 100 g. */
+  nutrients?: Nutrients | null;
 }
 
 /* ---------------- profile ---------------- */
@@ -268,6 +273,7 @@ interface LogRow {
   source: LogEntry['source'];
   raw_input: string | null;
   created_at: string;
+  nutrients: string | null;
 }
 
 const toLog = (r: LogRow): LogEntry => ({
@@ -287,7 +293,10 @@ const toLog = (r: LogRow): LogEntry => ({
   source: r.source,
   rawInput: r.raw_input,
   createdAt: r.created_at,
+  nutrients: parseNutrients(r.nutrients),
 });
+
+const toJson = (n: Nutrients | null | undefined) => (n ? JSON.stringify(n) : null);
 
 export function listLog(dateKey: string): LogEntry[] {
   return getDb()
@@ -297,18 +306,25 @@ export function listLog(dateKey: string): LogEntry[] {
     .map(toLog);
 }
 
+/** Every entry from `from` to `to`, both included. */
+export function listLogBetween(from: string, to: string): LogEntry[] {
+  return getDb().getAllSync<LogRow>('SELECT * FROM log_entries WHERE date_key >= ? AND date_key <= ? AND deleted_at IS NULL ORDER BY created_at ASC', [from, to]).map(toLog);
+}
+
 export type NewLogEntry = Omit<LogEntry, 'id' | 'createdAt'>;
 
-export function addLogEntries(entries: NewLogEntry[]) {
+/** Returns the new ids, in order. */
+export function addLogEntries(entries: NewLogEntry[]): string[] {
+  const ids = entries.map(() => newId());
   const db = getDb();
   const now = nowIso();
   db.withTransactionSync(() => {
-    for (const e of entries) {
+    for (const [i, e] of entries.entries()) {
       db.runSync(
-        `INSERT INTO log_entries (id, date_key, meal_slot, food_ref, name, quantity, unit, grams, kcal, protein, carbs, fat, fiber, source, raw_input, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO log_entries (id, date_key, meal_slot, food_ref, name, quantity, unit, grams, kcal, protein, carbs, fat, fiber, source, raw_input, nutrients, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
-          newId(),
+          ids[i],
           e.dateKey,
           e.mealSlot,
           e.foodRef,
@@ -323,6 +339,7 @@ export function addLogEntries(entries: NewLogEntry[]) {
           e.fiber,
           e.source,
           e.rawInput,
+          toJson(e.nutrients),
           now,
           now,
         ],
@@ -330,9 +347,16 @@ export function addLogEntries(entries: NewLogEntry[]) {
     }
   });
   notify('log_entries');
+  return ids;
 }
 
-export type LogEntryPatch = Partial<Pick<LogEntry, 'name' | 'mealSlot' | 'quantity' | 'unit' | 'grams' | 'kcal' | 'protein' | 'carbs' | 'fat' | 'fiber'>>;
+/** Logs a day's food again on another day: one meal, or all of them. Returns the new ids. */
+export function copyLog(from: string, to: string, slot?: MealSlot): string[] {
+  const entries = listLog(from).filter((e) => !slot || e.mealSlot === slot);
+  return entries.length ? addLogEntries(entries.map(({ id: _id, createdAt: _at, ...e }) => ({ ...e, dateKey: to }))) : [];
+}
+
+export type LogEntryPatch = Partial<Pick<LogEntry, 'name' | 'mealSlot' | 'quantity' | 'unit' | 'grams' | 'kcal' | 'protein' | 'carbs' | 'fat' | 'fiber' | 'nutrients'>>;
 
 const LOG_COLUMNS: Record<keyof LogEntryPatch, string> = {
   name: 'name',
@@ -345,13 +369,14 @@ const LOG_COLUMNS: Record<keyof LogEntryPatch, string> = {
   carbs: 'carbs',
   fat: 'fat',
   fiber: 'fiber',
+  nutrients: 'nutrients',
 };
 
 export function updateLogEntry(id: string, patch: LogEntryPatch) {
   const keys = (Object.keys(patch) as (keyof LogEntryPatch)[]).filter((k) => patch[k] !== undefined);
   if (keys.length === 0) return;
   getDb().runSync(`UPDATE log_entries SET ${keys.map((k) => `${LOG_COLUMNS[k]} = ?`).join(', ')}, updated_at = ? WHERE id = ?`, [
-    ...keys.map((k) => patch[k] as string | number | null),
+    ...keys.map((k) => (k === 'nutrients' ? toJson(patch.nutrients) : (patch[k] as string | number | null))),
     nowIso(),
     id,
   ]);
@@ -423,6 +448,7 @@ interface CustomFoodRow {
   serving_name: string | null;
   serving_grams: number | null;
   barcode: string | null;
+  nutrients: string | null;
 }
 
 export function listCustomFoods(): CustomFood[] {
@@ -439,6 +465,7 @@ export function listCustomFoods(): CustomFood[] {
       servingName: r.serving_name,
       servingGrams: r.serving_grams,
       barcode: r.barcode,
+      nutrients: parseNutrients(r.nutrients),
     }));
 }
 
@@ -446,9 +473,9 @@ export function addCustomFood(f: Omit<CustomFood, 'id'>): CustomFood {
   const id = newId();
   const now = nowIso();
   getDb().runSync(
-    `INSERT INTO custom_foods (id, name, kcal, protein, carbs, fat, fiber, serving_name, serving_grams, barcode, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    [id, f.name, f.kcal, f.protein, f.carbs, f.fat, f.fiber, f.servingName, f.servingGrams, f.barcode ?? null, now, now],
+    `INSERT INTO custom_foods (id, name, kcal, protein, carbs, fat, fiber, serving_name, serving_grams, barcode, nutrients, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [id, f.name, f.kcal, f.protein, f.carbs, f.fat, f.fiber, f.servingName, f.servingGrams, f.barcode ?? null, toJson(f.nutrients), now, now],
   );
   notify('custom_foods');
   return { ...f, id };

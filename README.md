@@ -31,10 +31,11 @@ Cutting, bulking, recomposing or maintaining: set a goal and get calorie and mac
 ## Food
 
 - **Type meals in plain words.** “2 rotis, 1 katori dal and 150g paneer” becomes itemised calories, protein, carbs, fat and fiber.
-- **A food database that works offline,** with Indian and international dishes, barcode scanning, saved meals and quick add.
+- **A food database that works offline,** with Indian and international dishes, barcode scanning, saved meals, quick add and one-tap copying of yesterday's food.
+- **Vitamins, minerals and protein quality.** See iron, calcium, B12 and seven more against Indian (ICMR-NIN) targets, and how much of your protein your body can fully use: dal with rice counts for more than either alone.
 - **Your calories, your call.** Follow a weekly pace, or set your own daily calories and watch the macros, goal date and forecast follow.
 - **Recipe ideas** from the ingredients you have. List them or take a photo, and get recipes that fit what's left of your day.
-- **Unknown foods** are looked up with your own free Gemini or Groq key, then saved for offline use.
+- **Unknown dishes,** from ker sangri to shukto, are broken into ingredients with your own free Gemini or Groq key. Adjust the oil if you cook with less, and the dish is saved for offline use.
 
 ## Progress
 
@@ -77,7 +78,7 @@ Cutting, bulking, recomposing or maintaining: set a goal and get calorie and mac
 
 - **Physique pass:** every muscle group ranked from Iron to Champion by your strength and consistency, compared with people of your sex, age, weight and height.
 - **Run pass:** your 1 km to marathon times, age-graded so every runner is ranked fairly.
-- **Over 50 achievements,** each shareable as a card.
+- **Share cards.** Send a day's food, a finished workout, a routine or your whole split as an image, along with over 50 achievements.
 - **Optional leaderboards** by sex, age group, weight class, height, country or friends. Joining shares only a display name, rounded body stats and your scores, and leaving deletes them.
 
 ## Make it yours
@@ -93,14 +94,14 @@ Cutting, bulking, recomposing or maintaining: set a goal and get calorie and mac
 
 Until Metakai is on the App Store, the web app gives you the same food logging, training, progress, ranks, recipes, AI and themes on any iPhone or computer. Add it to your home screen and it opens full screen like an app, works offline and updates itself.
 
-- **Your data stays in that browser** on that device, just like on a phone. Connect Google Drive or export a backup file from **You → Backup & sync** to keep a copy.
+- **Your data stays in that browser** on that device, just like on a phone. Sign in with Google under **You → Backup & sync** to see the same data on your phone and computer, or export a backup file.
 - **Phone-only for now:** watch sync and live heart rate, GPS run recording, progress photos, reminders and app lock. These come with the App Store app.
-- **Google sign-in** (for Drive and leaderboards) lasts an hour on the web; after that, **Back up now** signs you in again with one tap.
+- **Google sign-in** (for Drive and leaderboards) lasts an hour on the web. Metakai renews it when you open the app, or asks for one tap.
 
 ## Private by design
 
 - **On your phone, offline.** No account, no ads, no analytics.
-- **Backups in your own Google Drive,** in a hidden app folder, ready to restore onto a new phone. Or export a file.
+- **The same data on your phone and laptop.** Sign in with Google on both and changes appear within about a minute. They travel through a hidden folder in your own Google Drive, never a Metakai server, and every device keeps a full copy that works offline. Or export a file.
 - **App lock** with fingerprint or face unlock, and one tap to erase everything.
 - **AI only when you ask,** with your own key, sending only the meal text or ingredient photos you choose to analyse.
 - **A build with no Google Play services,** for phones without Google's apps and for F-Droid. Reminders, GPS runs, barcode scanning, Google Drive backup and the leaderboards all work without Google Play services, Firebase or any other proprietary library.
@@ -119,4 +120,4 @@ Read the full [privacy policy](https://tfthushaar.github.io/metakai/privacy.html
 
 <sub>Calorie, macro, body composition, readiness, rank and calorie-burn figures are estimates for general fitness, not medical advice. Talk to a doctor or qualified professional before starting a diet or training program.</sub>
 
-<sub>Free and open source under the [MIT License](LICENSE). Building from source, architecture and release setup: [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).</sub>
+<sub>Free and open source under the [MIT License](LICENSE): use it, change it and build on it. To help out or make your own version, start with [CONTRIBUTING.md](CONTRIBUTING.md). Building from source, architecture and release setup: [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).</sub>

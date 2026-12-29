@@ -71,13 +71,16 @@ export interface ChatRequest {
   shapeHint: string;
   /** Defaults to 0.1 for extraction; slightly higher for written advice. */
   temperature?: number;
+  /** Room for a longer answer than usual. */
+  outputTokens?: number;
+  timeoutMs?: number;
   /** Base64 JPEGs sent with the question. Only Gemini can read them. */
   images?: string[];
 }
 
-async function withTimeout(url: string, init: RequestInit): Promise<Response> {
+async function withTimeout(url: string, init: RequestInit, ms = TIMEOUT_MS): Promise<Response> {
   const ctrl = new AbortController();
-  const t = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
+  const t = setTimeout(() => ctrl.abort(), ms);
   try {
     return await fetch(url, { ...init, signal: ctrl.signal });
   } catch {
@@ -94,13 +97,15 @@ async function callGemini(route: Route, key: string, req: ChatRequest): Promise<
     body: JSON.stringify({
       systemInstruction: { parts: [{ text: req.system }] },
       contents: [{ role: 'user', parts: [{ text: req.user }, ...(req.images ?? []).map((data) => ({ inlineData: { mimeType: 'image/jpeg', data } }))] }],
-      generationConfig: { temperature: req.temperature ?? 0.1, maxOutputTokens: OUTPUT_TOKENS * 2, responseMimeType: 'application/json', responseSchema: req.schema },
+      generationConfig: { temperature: req.temperature ?? 0.1, maxOutputTokens: (req.outputTokens ?? OUTPUT_TOKENS) * 2, responseMimeType: 'application/json', responseSchema: req.schema },
     }),
-  });
+  }, req.timeoutMs);
   if (res.ok) {
     const data = await res.json();
     const text = data.candidates?.[0]?.content?.parts?.find((p: { text?: string; thought?: boolean }) => p.text && !p.thought)?.text;
     if (!text) throw new Skip('Empty answer.');
+    // Now and then a model repeats itself until it runs out of room, which leaves broken JSON.
+    if (data.candidates[0].finishReason === 'MAX_TOKENS') throw new Skip('Answer cut off.');
     return text;
   }
   const body = await res.json().catch(() => null);
@@ -131,14 +136,14 @@ async function callGroq(route: Route, key: string, req: ChatRequest): Promise<st
       model: route.model,
       temperature: req.temperature ?? 0.1,
       reasoning_effort: 'low',
-      max_completion_tokens: OUTPUT_TOKENS,
+      max_completion_tokens: req.outputTokens ?? OUTPUT_TOKENS,
       response_format: { type: 'json_object' },
       messages: [
         { role: 'system', content: `${req.system}\nRespond with JSON only: ${req.shapeHint}` },
         { role: 'user', content: req.user },
       ],
     }),
-  });
+  }, req.timeoutMs);
   const now = Date.now();
   // Learn the real daily allowance from the headers.
   const remaining = res.headers.get('x-ratelimit-remaining-requests');
@@ -181,7 +186,7 @@ export async function routeChat(req: ChatRequest): Promise<string> {
     throw new AiUnavailable(req.images?.length ? 'Reading photos needs a free Gemini key. Add one in Settings → AI.' : 'Add a free Gemini or Groq key in Settings → AI.');
   }
   // A photo costs roughly 260 tokens at Gemini's default resolution.
-  const tokens = estimateTokens(req.system + req.user + req.shapeHint) + (req.images?.length ?? 0) * 300 + OUTPUT_TOKENS;
+  const tokens = estimateTokens(req.system + req.user + req.shapeHint) + (req.images?.length ?? 0) * 300 + (req.outputTokens ?? OUTPUT_TOKENS);
   const badKeys = new Set<AiProvider>();
 
   for (let attempt = 0; attempt < 2; attempt++) {

@@ -1,14 +1,14 @@
 import { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { checkinFor, plannedWorkouts, workoutsBetween } from '../core/goals/summary';
 import { useBody } from '../core/goals/useBody';
-import { getDb } from '../core/db/database';
 import { dailyTotals, updatePhase } from '../core/db/repo';
 import { useQuery } from '../core/db/useQuery';
 import { useFeature, useSettings } from '../core/store/settings';
 import { useTheme } from '../core/theme/ThemeProvider';
 import { RADIUS, SPACE } from '../core/theme/typography';
-import { weeklyCheckin, type Checkin, type Verdict } from '../lib/checkin';
+import { type Checkin, type Verdict } from '../lib/checkin';
 import { ageFromBirthDate } from '../lib/energy';
 import { addDays, dateKey, formatShort } from '../lib/dates';
 import { GOALS } from '../lib/goals';
@@ -33,19 +33,6 @@ const VERDICT_ICON: Record<Verdict, IconName> = {
   not_enough_data: 'info',
 };
 
-function workoutsBetween(from: string, to: string): number {
-  return (
-    getDb().getFirstSync<{ n: number }>('SELECT COUNT(*) AS n FROM workouts WHERE deleted_at IS NULL AND ended_at IS NOT NULL AND date_key >= ? AND date_key <= ?', [from, to])?.n ?? 0
-  );
-}
-
-function plannedWorkouts(): number {
-  const rows = getDb().getAllSync<{ weekdays: string }>("SELECT weekdays FROM routines WHERE deleted_at IS NULL AND weekdays != '[]'");
-  const days = new Set<number>();
-  rows.forEach((r) => (JSON.parse(r.weekdays) as number[]).forEach((d) => days.add(d)));
-  return days.size;
-}
-
 function Metric({ label, value, detail }: { label: string; value: string; detail?: string }) {
   return (
     <View style={styles.metric}>
@@ -69,7 +56,8 @@ export default function CheckinScreen() {
   const units = useSettings((s) => s.units);
   const adaptiveOn = useSettings((s) => s.adaptiveTargets);
   const coachOn = useFeature('coach');
-  const { profile, phase, trend, targets, currentKg, adaptive, plannedWeeklyKg } = useBody();
+  const body = useBody();
+  const { profile, phase, targets, currentKg, adaptive } = body;
   const today = dateKey();
   const from = addDays(today, -35);
   const totals = useQuery(['log_entries'], () => dailyTotals(from), [from]);
@@ -78,22 +66,13 @@ export default function CheckinScreen() {
     weeks: [0, 1, 2, 3].map((w) => workoutsBetween(addDays(today, -6 - w * 7), addDays(today, -w * 7))),
   }));
 
-  const checkins = useMemo<Checkin[]>(() => {
-    if (!phase || !targets || currentKg == null || plannedWeeklyKg == null) return [];
-    return [0, 1, 2, 3].map((w) =>
-      weeklyCheckin({
-        weekEnd: addDays(today, -w * 7),
-        intake: totals.map((d) => ({ date: d.dateKey, kcal: d.kcal })),
-        trend,
-        targetKcal: targets.kcal,
-        targetProtein: targets.protein,
-        proteinByDay: totals.map((d) => ({ date: d.dateKey, protein: d.protein })),
-        plannedWeeklyKg,
-        workouts: workoutsData.weeks[w],
-        plannedWorkouts: workoutsData.planned,
-      }),
-    );
-  }, [phase, targets, currentKg, plannedWeeklyKg, totals, trend, today, workoutsData]);
+  const checkins = useMemo<Checkin[]>(
+    () =>
+      [0, 1, 2, 3]
+        .map((w) => checkinFor(body, totals, addDays(today, -w * 7), workoutsData.weeks[w], workoutsData.planned))
+        .filter((c): c is Checkin => c != null),
+    [body, totals, today, workoutsData],
+  );
 
   if (!phase || !targets || checkins.length === 0) {
     return (

@@ -11,13 +11,15 @@ import {
   saveWorkoutSample,
   type WorkoutActivityType,
 } from '@kingstinct/react-native-healthkit';
+import Constants from 'expo-constants';
 import { Linking } from 'react-native';
 
 import { dateKey } from '../../lib/dates';
 import { appleTypeFor, watchSessionFor, type OriginSample, type SleepInterval, type SleepStage } from '../../lib/wearables';
 import type { HealthSource, ImportedWorkout, WatchMetric } from './types';
 
-const OWN_BUNDLE = 'com.tfthushaar.metakai';
+/** This app's ID, from app.json, so its own records are never imported back. */
+const OWN_BUNDLE = Constants.expoConfig?.ios?.bundleIdentifier;
 
 const READ = [
   'HKQuantityTypeIdentifierStepCount',

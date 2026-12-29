@@ -4,7 +4,8 @@ import { flushDb } from './db/engine';
  * Google sign-in for the web build: the browser goes to Google and comes back with an access token
  * and an ID token in the URL fragment (OAuth's browser flow, no client secret or Google script).
  * A redirect works in a home-screen web app on iPhone, where sign-in popups are unreliable.
- * Access tokens last an hour; after that Drive backup asks for one tap to sign in again.
+ * Access tokens last an hour. renewGoogleSignIn() gets a new one without asking when the app is opened;
+ * if Google wants the user there, sync asks for one tap.
  */
 
 export interface GoogleUser {
@@ -26,12 +27,20 @@ interface Pending {
   purpose: string;
   returnTo: string;
   scopes: string[];
+  /** Renewing without asking: a refusal isn't worth mentioning. */
+  silent?: boolean;
 }
 
 const CLIENT_ID = process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID || '';
-const BASE = process.env.EXPO_BASE_URL ?? '';
+// The dev server ignores the base URL and serves from the root.
+const BASE = __DEV__ ? '' : (process.env.EXPO_BASE_URL ?? '');
 const TOKEN_KEY = 'metakai.google.token';
 const PENDING_KEY = 'metakai.google.pending';
+const RENEWED_KEY = 'metakai.google.renewed';
+/** Stops a refused renewal from bouncing the page back and forth. */
+const RENEW_EVERY_MS = 10 * 60_000;
+/** Screens where nothing is being typed, so leaving for a moment loses nothing. */
+const TABS = ['/', '/food', '/train', '/progress', '/you'];
 const BASE_SCOPES = ['openid', 'email'];
 
 const read = <T>(key: string): T | null => {
@@ -67,7 +76,33 @@ export function googleError(e: unknown, _what: string): string {
 }
 
 /** Sends the browser to Google. The page comes back to the app, where resumeGoogleSignIn() finishes. */
-export async function signInWithGoogle(what: string, scopes: string[] = []): Promise<GoogleUser | null> {
+export function signInWithGoogle(what: string, scopes: string[] = []): Promise<GoogleUser | null> {
+  return leaveForGoogle(what, scopes, false);
+}
+
+const currentPath = () => (window.location.pathname.startsWith(BASE) ? window.location.pathname.slice(BASE.length) || '/' : '/');
+
+/**
+ * Renews an expired sign-in without showing anything, by going through Google and back. Only when the
+ * app is opening or on a main tab, and only once Google answers, so being offline never leaves the app.
+ * Returns true when the page is about to leave.
+ */
+export async function renewGoogleSignIn(launch: boolean): Promise<boolean> {
+  const stored = read<Stored>(TOKEN_KEY);
+  if (!CLIENT_ID || !stored?.email || valid(stored)) return false;
+  if (!launch && !TABS.includes(currentPath())) return false;
+  if (Date.now() - (read<number>(RENEWED_KEY) ?? 0) < RENEW_EVERY_MS) return false;
+  try {
+    await fetch('https://accounts.google.com/generate_204', { mode: 'no-cors', cache: 'no-store', signal: AbortSignal.timeout(4000) });
+  } catch {
+    return false;
+  }
+  write(RENEWED_KEY, Date.now());
+  await leaveForGoogle('', [], true);
+  return true;
+}
+
+async function leaveForGoogle(what: string, scopes: string[], silent: boolean): Promise<GoogleUser | null> {
   if (!CLIENT_ID) throw new Error('Google sign-in is not set up in this build yet.');
   const stored = read<Stored>(TOKEN_KEY);
   // Keep scopes granted earlier, so signing in for one feature doesn't drop another's access.
@@ -76,8 +111,9 @@ export async function signInWithGoogle(what: string, scopes: string[] = []): Pro
     state: randomId(),
     nonce: randomId(),
     purpose: what,
-    returnTo: window.location.pathname.startsWith(BASE) ? window.location.pathname.slice(BASE.length) || '/' : '/',
+    returnTo: currentPath() + (silent ? window.location.search : ''),
     scopes: wanted,
+    silent,
   };
   write(PENDING_KEY, pending);
   await flushDb();
@@ -90,6 +126,7 @@ export async function signInWithGoogle(what: string, scopes: string[] = []): Pro
     nonce: pending.nonce,
     include_granted_scopes: 'true',
     ...(stored?.email ? { login_hint: stored.email } : { prompt: 'select_account' }),
+    ...(silent ? { prompt: 'none' } : {}),
   });
   window.location.assign(`https://accounts.google.com/o/oauth2/v2/auth?${params}`);
   // The page is leaving; nothing after this runs.
@@ -131,6 +168,7 @@ export async function resumeGoogleSignIn(): Promise<{ purpose: string; returnTo:
   window.history.replaceState(null, '', `${BASE}/`);
   if (params.get('state') !== pending.state) return null;
   const error = params.get('error');
+  if (error && pending.silent) return { purpose: '', returnTo: pending.returnTo };
   if (error) throw new Error(error === 'access_denied' ? 'Google sign-in was cancelled.' : `Google sign-in failed (${error}).`);
 
   const accessToken = params.get('access_token');

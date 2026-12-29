@@ -65,7 +65,7 @@ MAKE IT YOURS
 PRIVATE BY DESIGN
 • No ads, no analytics, no tracking
 • No account needed; your data stays on your phone
-• Optional backup to your own Google Drive
+• Optional sync between your devices through your own Google Drive
 • Leaderboards share only a display name, rounded stats and scores, and you can delete them at any time
 
 Metakai gives estimates for general fitness, not medical advice.

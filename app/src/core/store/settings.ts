@@ -42,6 +42,8 @@ export interface DriveSettings {
   lastSyncedAt: string | null;
   /** modifiedTime of the Drive data file after our last upload or download. */
   remoteVersion: string | null;
+  /** When a setting that syncs last changed, here or on the device it came from. */
+  settingsAt?: string | null;
 }
 
 export const DEFAULT_DRIVE: DriveSettings = { enabled: false, email: null, lastSyncedAt: null, remoteVersion: null };
@@ -177,7 +179,7 @@ export const useSettings = create<SettingsState>()(
     {
       name: 'metakai.settings',
       storage: createJSONStorage(() => kvStorage),
-      version: 11,
+      version: 12,
       // Drop features this platform can't run (the web build has no GPS, watches or photos).
       merge: (persisted, current) => {
         const merged = { ...current, ...(persisted as Partial<SettingsState>) };
@@ -217,6 +219,10 @@ export const useSettings = create<SettingsState>()(
           if (s.preset !== 'minimal' && !modules.includes('wearables')) s.enabledModules = [...modules, 'wearables'];
         }
         if (version < 11) s.watch = { ...DEFAULT_WATCH, ...(s.watch as Partial<WatchSettings>) };
+        if (version < 12) {
+          const modules = (s.enabledModules as string[]) ?? [];
+          if (s.preset !== 'minimal' && modules.includes('food') && !modules.includes('nutrients')) s.enabledModules = [...modules, 'nutrients'];
+        }
         return s as never;
       },
     },

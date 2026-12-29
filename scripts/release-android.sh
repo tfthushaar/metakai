@@ -13,7 +13,9 @@ export METAKAI_KEYSTORE_PASSWORD="$ANDROID_KEYSTORE_PASSWORD"
 export METAKAI_KEY_ALIAS="$ANDROID_KEY_ALIAS"
 export METAKAI_KEY_PASSWORD="$ANDROID_KEY_PASSWORD"
 if [ -z "${ANDROID_HOME:-}" ]; then
-  if [ -n "${LOCALAPPDATA:-}" ]; then export ANDROID_HOME="$LOCALAPPDATA/Android/Sdk"; else export ANDROID_HOME="$HOME/Library/Android/sdk"; fi
+  if [ -n "${LOCALAPPDATA:-}" ]; then export ANDROID_HOME="$LOCALAPPDATA/Android/Sdk"
+  elif [ "$(uname)" = Darwin ]; then export ANDROID_HOME="$HOME/Library/Android/sdk"
+  else export ANDROID_HOME="$HOME/Android/Sdk"; fi
 fi
 
 cd "$ROOT/app"

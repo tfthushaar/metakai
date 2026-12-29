@@ -1,4 +1,6 @@
+import { COOKED, UNCOOKED } from '../dishes';
 import { FOODS } from '../foods';
+import { compose, findIngredient, INGREDIENTS, recipe } from '../ingredients';
 import { extractQuantity, matchFood, parseMeal, withQuantity } from '../parse';
 
 const ids = (text: string) => parseMeal(text).items.map((i) => i.food?.id ?? null);
@@ -16,6 +18,28 @@ describe('food data', () => {
       }
       expect(f.units[f.defaultUnit] ?? 1).toBeGreaterThan(0);
     }
+  });
+});
+
+describe('recipes', () => {
+  it('cover every food and roughly give its calories', () => {
+    for (const f of FOODS) {
+      expect(f.nutrients).toBeTruthy();
+      const text = COOKED[f.id] ?? UNCOOKED[f.id];
+      if (!text) continue; // New dishes take their calories from the recipe.
+      const { kcal, protein } = compose(recipe(text)).macros;
+      expect([f.id, Math.abs(kcal - f.per100.kcal) <= Math.max(20, f.per100.kcal * 0.2)]).toEqual([f.id, true]);
+      expect([f.id, Math.abs(protein - f.per100.protein) <= Math.max(1.5, f.per100.protein * 0.4)]).toEqual([f.id, true]);
+    }
+    const ids = new Set(FOODS.map((f) => f.id));
+    expect([...Object.keys(COOKED), ...Object.keys(UNCOOKED)].filter((id) => !ids.has(id))).toEqual([]);
+  });
+
+  it('find every ingredient by each of its names', () => {
+    for (const i of INGREDIENTS) for (const n of i.names) expect([n, findIngredient(n)?.id]).toEqual([n, i.id]);
+    expect(findIngredient('Fresh tomatoes')?.id).toBe('tomato');
+    expect(findIngredient('onions, chopped')?.id).toBe('onion');
+    expect(findIngredient('dragon fruit')).toBeNull();
   });
 });
 
@@ -49,6 +73,21 @@ describe('matchFood', () => {
     expect(matchFood('yogurt')?.food.id).toBe('curd');
     expect(matchFood('masala dosa')?.food.id).toBe('masala_dosa');
     expect(matchFood('brown bread')?.food.id).toBe('bread_brown');
+  });
+
+  it.each([
+    ['lauki sabzi', 'lauki_sabzi'], ['tinda sabji', 'tinda_sabzi'], ['karela sabzi', 'karela_sabzi'], ['turai', 'turai_sabzi'], ['kaddu ki sabzi', 'kaddu_sabzi'], ['arbi', 'arbi_sabzi'],
+    ['bhindi masala', 'bhindi_masala'], ['aloo gobhi', 'aloo_gobi'], ['aloo gobi sabzi', 'aloo_gobi'], ['gobi sabzi', 'gobi_sabzi'], ['cabbage sabzi', 'patta_gobi_sabzi'], ['methi aloo', 'aloo_methi'],
+    ['aloo mutter', 'aloo_matar'], ['mutter paneer', 'matar_paneer'], ['shahi paneer', 'shahi_paneer'], ['kadhai paneer', 'kadai_paneer'], ['baingan bharta', 'baingan_bharta'], ['sarson ka saag', 'sarson_ka_saag'],
+    ['beans poriyal', 'beans_sabzi'], ['soya chunks curry', 'soya_curry'], ['kadhi pakora', 'kadhi'], ['chana dal', 'chana_dal'], ['besan cheela', 'besan_chilla'], ['moong dal chilla', 'moong_chilla'], ['rajma chawal', 'rajma_chawal'],
+  ])('knows %s', (name, id) => {
+    expect(matchFood(name)).toMatchObject({ food: { id }, partial: false });
+  });
+
+  it('marks a match that leaves words over', () => {
+    expect(matchFood('sem sabzi')?.partial).toBe(true);
+    expect(parseMeal('1 katori sem sabzi').items[0]).toMatchObject({ partial: true, confidence: 'low' });
+    expect(parseMeal('1 katori lauki sabzi').items[0]).toMatchObject({ partial: false, confidence: 'high' });
   });
 
   it('handles plurals', () => {

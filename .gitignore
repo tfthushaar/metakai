@@ -22,6 +22,9 @@ __pycache__/
 # Public build-time values (no secrets)
 !app/.env
 
+# Backup files exported from the app: personal health data
+metakai-backup-*.json
+
 # Release builds
 dist/
 

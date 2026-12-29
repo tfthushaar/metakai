@@ -68,7 +68,7 @@ function RecipeCard({ recipe, onLog }: { recipe: Recipe; onLog: () => void }) {
           <Icon name={open ? 'chevronDown' : 'chevronRight'} size={18} color={colors.textTertiary} />
         </View>
         <Text variant="footnote" tone="secondary" style={{ marginTop: 2 }}>
-          {`${recipe.minutes} min · ${recipe.servings} ${recipe.servings === 1 ? 'serving' : 'servings'} · ${m.kcal} kcal · P ${m.protein} · C ${m.carbs} · F ${m.fat}`}
+          {`${recipe.minutes} min · ${recipe.servings} ${recipe.servings === 1 ? 'serving' : 'servings'} · ${m.kcal} kcal · P ${m.protein} · C ${m.carbs} · F ${m.fat} · Fib ${m.fiber}`}
         </Text>
         {recipe.missing.length > 0 && (
           <Text variant="caption" tone="warning" style={{ marginTop: 4 }}>
@@ -200,7 +200,7 @@ export default function Recipes() {
         protein: recipe.perServing.protein,
         carbs: recipe.perServing.carbs,
         fat: recipe.perServing.fat,
-        fiber: 0,
+        fiber: recipe.perServing.fiber,
         source: 'ai',
         rawInput: null,
       },

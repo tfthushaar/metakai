@@ -8,6 +8,7 @@ import { SPACE } from '../../core/theme/typography';
 import { dateKey } from '../../lib/dates';
 import { ACTIVITY_LABEL, ageFromBirthDate, type ActivityLevel, type Sex } from '../../lib/energy';
 import type { Experience } from '../../lib/goals';
+import { DIETS } from '../../lib/nutrients';
 import { cmToFtIn, ftInToCm } from '../../lib/units';
 import { Button } from '../../ui/Button';
 import { haptic } from '../../ui/haptics';
@@ -42,6 +43,8 @@ export default function ProfileSettings() {
   const [experience, setExperience] = useState<Experience>(profile?.experience ?? 'beginner');
   const [bodyFat, setBodyFat] = useState(profile?.bodyFatPct != null ? String(profile.bodyFatPct) : '');
 
+  const [diet, setDiet] = useState<string | null>(profile?.dietaryPrefs[0] ?? null);
+
   if (!profile) {
     return (
       <Screen title="Profile" back>
@@ -62,7 +65,7 @@ export default function ProfileSettings() {
       d.setFullYear(d.getFullYear() - ageNum);
       birthDate = dateKey(d);
     }
-    saveProfile({ ...profile, name: name.trim() || null, sex, birthDate, heightCm: height, activity, experience, bodyFatPct: bf });
+    saveProfile({ ...profile, name: name.trim() || null, sex, birthDate, heightCm: height, activity, experience, bodyFatPct: bf, dietaryPrefs: diet ? [diet] : [] });
     haptic.success();
     toast('Profile saved. Targets updated.');
   };
@@ -110,6 +113,12 @@ export default function ProfileSettings() {
       <ListGroup header="Training experience">
         {EXPERIENCE.map((e) => (
           <ListRow key={e.value} title={e.label} selected={experience === e.value} chevron={false} onPress={() => setExperience(e.value)} />
+        ))}
+      </ListGroup>
+
+      <ListGroup header="Diet" footer="Used for recipe ideas and for foods suggested when a nutrient is low.">
+        {[null, ...DIETS].map((d) => (
+          <ListRow key={d ?? 'any'} title={d ?? 'No restrictions'} selected={diet === d} chevron={false} onPress={() => setDiet(d)} />
         ))}
       </ListGroup>
 

@@ -1,3 +1,4 @@
+import Constants from 'expo-constants';
 import { Linking } from 'react-native';
 import {
   aggregateGroupByPeriod,
@@ -21,7 +22,8 @@ import {
 import { healthConnectTypeFor, watchSessionFor, type OriginSample, type SleepInterval, type SleepStage } from '../../lib/wearables';
 import type { HealthSource, ImportedWorkout, WatchMetric } from './types';
 
-const OWN_PACKAGE = 'com.tfthushaar.metakai';
+/** This app's ID, from app.json, so its own records are never imported back. */
+const OWN_PACKAGE = Constants.expoConfig?.android?.package;
 const PLAY_LISTING = 'market://details?id=com.google.android.apps.healthdata';
 
 /** Friendly names for the apps that usually write watch data into Health Connect. */

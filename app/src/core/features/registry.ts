@@ -2,6 +2,7 @@ import { Platform } from 'react-native';
 
 export type ModuleId =
   | 'food'
+  | 'nutrients'
   | 'water'
   | 'recipes'
   | 'predictions'
@@ -45,6 +46,15 @@ export const MODULES: Record<ModuleId, ModuleDef> = {
     description: 'Log meals in plain language and track calories and macros.',
     group: 'Nutrition',
     requires: [],
+    permissions: [],
+    status: 'available',
+  },
+  nutrients: {
+    id: 'nutrients',
+    name: 'Nutrients',
+    description: 'Vitamins, minerals and protein quality from the food you log.',
+    group: 'Nutrition',
+    requires: ['food'],
     permissions: [],
     status: 'available',
   },
@@ -224,10 +234,10 @@ export const isAvailable = (id: ModuleId): boolean =>
 export type PresetId = 'cut' | 'lean_bulk' | 'recomp' | 'maintain' | 'minimal' | 'everything';
 
 export const PRESETS: Record<PresetId, { name: string; modules: ModuleId[] }> = {
-  cut: { name: 'Cut', modules: ['food', 'water', 'predictions', 'measurements', 'body_comp', 'photos', 'milestones', 'workouts', 'cardio', 'habits', 'rank_physique', 'achievements', 'wearables'] },
-  lean_bulk: { name: 'Lean bulk', modules: ['food', 'predictions', 'workouts', 'recovery', 'measurements', 'photos', 'milestones', 'rank_physique', 'achievements', 'wearables'] },
-  recomp: { name: 'Recomp', modules: ['food', 'predictions', 'workouts', 'cardio', 'recovery', 'measurements', 'body_comp', 'photos', 'milestones', 'rank_physique', 'achievements', 'wearables'] },
-  maintain: { name: 'Maintain', modules: ['food', 'workouts', 'habits', 'achievements', 'wearables'] },
+  cut: { name: 'Cut', modules: ['food', 'nutrients', 'water', 'predictions', 'measurements', 'body_comp', 'photos', 'milestones', 'workouts', 'cardio', 'habits', 'rank_physique', 'achievements', 'wearables'] },
+  lean_bulk: { name: 'Lean bulk', modules: ['food', 'nutrients', 'predictions', 'workouts', 'recovery', 'measurements', 'photos', 'milestones', 'rank_physique', 'achievements', 'wearables'] },
+  recomp: { name: 'Recomp', modules: ['food', 'nutrients', 'predictions', 'workouts', 'cardio', 'recovery', 'measurements', 'body_comp', 'photos', 'milestones', 'rank_physique', 'achievements', 'wearables'] },
+  maintain: { name: 'Maintain', modules: ['food', 'nutrients', 'workouts', 'habits', 'achievements', 'wearables'] },
   minimal: { name: 'Minimal', modules: ['food'] },
   everything: { name: 'Everything', modules: Object.keys(MODULES) as ModuleId[] },
 };
