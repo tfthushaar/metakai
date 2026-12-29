@@ -34,6 +34,22 @@ npm run typecheck     # TypeScript
 npx expo run:android  # build and run a development build
 ```
 
+To work in a browser instead, with no Android tools, run `npx expo start --web` and open <http://localhost:8081>. Everything works without any keys except Google sign-in, which Google only allows from addresses registered on the OAuth client. To test sign-in locally, create [your own client](#google-sign-in) with the origin `http://localhost:8081` and the redirect URI `http://localhost:8081/`, and put its ID in `app/.env.local`, which Git ignores.
+
+### Making your own version
+
+The MIT License lets you publish your own app from this code, as long as you keep its copyright and license notice. Give your version its own identity, because Google sign-in, app updates and the stores all tie an app to its ID and signing key:
+
+| Change | Where |
+|---|---|
+| App name, ID and link scheme | `name`, `slug`, `ios.bundleIdentifier` and `android.package` in `app/app.json`. Changing `scheme` also means replacing `metakai://` in `app/src`. |
+| Google sign-in | [Your own OAuth clients](#google-sign-in), in `app/.env` |
+| Leaderboards | Leave `EXPO_PUBLIC_RANKS_API` empty to hide them, or [run your own server](#leaderboard-server) with your IDs in `cloud/wrangler.toml` and your site in `WEB_ORIGINS` in `cloud/src/auth.ts` |
+| Signing key | A new keystore (below). Back it up: without it you can never update your app. |
+| Web address | `experiments.baseUrl` in `app/app.json`, and the `/metakai/app` paths in `app/public`, `scripts/build-web.sh` and `scripts/web-sw.mjs` |
+| Privacy policy and contact | `docs/*.html`, and `PRIVACY_URL` in `app/plugins/withWatches.js` |
+| Food lookups | The `User-Agent` in `app/src/modules/food/barcode.ts`, so Open Food Facts can tell the apps apart |
+
 ### Android release builds
 
 The signing config reads these environment variables:
@@ -46,6 +62,8 @@ The signing config reads these environment variables:
 | `METAKAI_KEY_PASSWORD` | Key password |
 
 `scripts/release-android.sh` sets them from `~/.metakai-signing` and builds a Play Store bundle and an APK into `dist/`. `scripts/release-foss.sh` builds the free-software APK the same way (below). Tagged pushes (`v*`) also build a signed APK through GitHub Actions when the matching `ANDROID_KEYSTORE_*` secrets are set.
+
+Android installs an update over the old version, keeping its data, only when the app ID and signing key are the same and `android.versionCode` is not lower. `src/core/db/__tests__/upgrade.test.ts` checks that records survive an update from every earlier database version.
 
 ### Free-software build and F-Droid
 
@@ -136,7 +154,7 @@ Publishing steps, store text and policy answers for Google Play and the App Stor
 
 ### Google sign-in
 
-Needed for Drive backup, and for leaderboards on Android.
+Needed for Drive sync, and for leaderboards on Android.
 
 1. In Google Cloud, enable the Google Drive API.
 2. Configure the OAuth consent screen with the `drive.appdata` scope.
@@ -144,6 +162,14 @@ Needed for Drive backup, and for leaderboards on Android.
 4. Create an Android OAuth client with package `com.tfthushaar.metakai` and your signing certificate's SHA-1.
 5. For iOS, create an iOS OAuth client and set `EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID` in `app/.env`.
 6. For the free-software Android build, which signs in through the browser, an iOS-type client works too; see [Free-software build](#free-software-build-and-f-droid).
+
+### Sync between devices
+
+`src/core/drive.ts` keeps one JSON file (and progress photos) in the user's hidden Drive app folder. Each device merges the file when another device changed it, newest row wins, and uploads only when it has something the file lacks. That rule is what stops two open devices from answering each other forever, so keep `updated_at` honest: change it on every user edit, and never when only merging.
+
+- **Settings** travel as one unit with the time they last changed. Look, reminders and phone-only features stay per device (`LOOK_AND_FEEL` in `backup.ts`).
+- **Versions:** a device with an older database version stops syncing until it is updated.
+- **Tests:** `src/core/__tests__/sync.test.ts` runs two devices against a pretend Drive.
 
 ### Leaderboard server
 
