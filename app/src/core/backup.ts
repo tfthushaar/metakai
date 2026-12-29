@@ -4,6 +4,7 @@ import { Platform } from 'react-native';
 
 import { dateKey } from '../lib/dates';
 import { getDb, notify, SYNCED_TABLES, type TableName } from './db/database';
+import { bodySummary } from './goals/summary';
 import { useSettings } from './store/settings';
 
 /**
@@ -24,10 +25,21 @@ interface Backup {
   settings: Record<string, unknown>;
   tables: Partial<Record<TableName, Row[]>>;
   photos?: Record<string, string>;
+  /** For other tools such as the Life Dashboard; restore ignores it. */
+  summary?: ReturnType<typeof bodySummary> | null;
 }
 
 /** Settings that belong to this phone rather than to the user's data. */
 const DEVICE_SETTINGS = ['authMode', 'onboarded', 'appLock', 'drive', 'leaderboard', 'watch'];
+
+// A summary that can't be computed must never stop a backup.
+function safeSummary() {
+  try {
+    return bodySummary();
+  } catch {
+    return null;
+  }
+}
 
 const schemaVersion = () => getDb().getFirstSync<{ user_version: number }>('PRAGMA user_version')?.user_version ?? 0;
 
@@ -55,7 +67,7 @@ function snapshotTables(): { tables: Partial<Record<TableName, Row[]>>; records:
 /** The whole database and settings as JSON, without photo files. */
 export function snapshotJson(): string {
   const { tables } = snapshotTables();
-  const data: Backup = { app: APP, format: FORMAT, schema: schemaVersion(), exportedAt: new Date().toISOString(), settings: settingsSnapshot(), tables };
+  const data: Backup = { app: APP, format: FORMAT, schema: schemaVersion(), exportedAt: new Date().toISOString(), settings: settingsSnapshot(), tables, summary: safeSummary() };
   return JSON.stringify(data);
 }
 
@@ -101,7 +113,7 @@ function pickTextFile(): Promise<string | null> {
 export async function exportBackup(includePhotos: boolean): Promise<BackupSummary> {
   if (Platform.OS === 'web') {
     const { tables, records } = snapshotTables();
-    const data: Backup = { app: APP, format: FORMAT, schema: schemaVersion(), exportedAt: new Date().toISOString(), settings: settingsSnapshot(), tables };
+    const data: Backup = { app: APP, format: FORMAT, schema: schemaVersion(), exportedAt: new Date().toISOString(), settings: settingsSnapshot(), tables, summary: safeSummary() };
     download(`metakai-backup-${dateKey()}.json`, JSON.stringify(data));
     return { records, photos: 0 };
   }
@@ -112,7 +124,7 @@ export async function exportBackup(includePhotos: boolean): Promise<BackupSummar
   file.create();
 
   const { tables, records } = snapshotTables();
-  const head: Omit<Backup, 'photos'> = { app: APP, format: FORMAT, schema: schemaVersion(), exportedAt: new Date().toISOString(), settings: settingsSnapshot(), tables };
+  const head: Omit<Backup, 'photos'> = { app: APP, format: FORMAT, schema: schemaVersion(), exportedAt: new Date().toISOString(), settings: settingsSnapshot(), tables, summary: safeSummary() };
   // Photos are streamed one at a time so a large library never sits in memory as one string.
   const json = JSON.stringify(head);
   file.write(json.slice(0, -1) + ',"photos":{');
