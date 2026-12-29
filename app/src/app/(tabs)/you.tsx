@@ -101,9 +101,9 @@ export default function You() {
           subtitle={
             settings.drive.enabled
               ? settings.drive.lastSyncedAt
-                ? `Google Drive · ${new Date(settings.drive.lastSyncedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`
-                : 'Google Drive'
-              : 'Only on this phone'
+                ? `Synced · ${new Date(settings.drive.lastSyncedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`
+                : 'Google account'
+              : 'Only on this device'
           }
           onPress={() => router.push('/settings/backup')}
         />

@@ -9,24 +9,30 @@ import { DRIVE_SIGN_IN, restoreFromDrive, syncDrive, useDrive } from './drive';
 import { currentGoogleUser, resumeGoogleSignIn } from './google';
 import { useSettings } from './store/settings';
 
-/** Drive sign-in finished: restore onto a fresh browser, or connect and back up. */
+/** Signed in from the welcome screen: bring this device's copy down, or start fresh and sync from now on. */
+export async function startWithDrive(email: string | null) {
+  const { drive, set } = useSettings.getState();
+  set({ drive: { ...drive, email } });
+  if (await restoreFromDrive()) {
+    const onboarded = getProfile() != null && getActivePhase() != null;
+    set({ authMode: 'guest', onboarded });
+    toast(onboarded ? 'Your data is here and stays in sync' : 'Data restored. Finish setting up your goal.');
+    return;
+  }
+  set({ authMode: 'guest', drive: { ...useSettings.getState().drive, enabled: true } });
+  toast('Signed in. Nothing saved in this account yet, so let’s set you up.');
+}
+
+/** Drive sign-in finished: bring down a copy onto a fresh browser, or connect and sync. */
 async function finishDrive() {
   const email = (await currentGoogleUser())?.email ?? null;
   const settings = useSettings.getState();
-  if (!settings.onboarded) {
-    settings.set({ drive: { ...settings.drive, email } });
-    if (await restoreFromDrive()) {
-      const onboarded = getProfile() != null && getActivePhase() != null;
-      useSettings.getState().set({ authMode: 'guest', onboarded });
-      toast(onboarded ? 'Restored from Google Drive' : 'Backup restored. Finish setting up your goal.');
-    } else {
-      toast(`No Metakai backup found in ${email ? `${email}'s` : 'this'} Drive.`);
-    }
-    return;
-  }
-  settings.set({ drive: { ...settings.drive, enabled: true, email } });
+  if (!settings.onboarded) return startWithDrive(email);
+  // Another account's file is new to this device, even if it synced with the last one.
+  const known = settings.drive.email === email ? settings.drive.remoteVersion : null;
+  settings.set({ drive: { ...settings.drive, enabled: true, email, remoteVersion: known } });
   await syncDrive();
-  toast(useDrive.getState().error ?? 'Backed up to Google Drive');
+  toast(useDrive.getState().error ?? 'In sync with your Google account');
 }
 
 /**

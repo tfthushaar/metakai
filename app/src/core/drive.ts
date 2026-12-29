@@ -2,15 +2,17 @@ import { File } from 'expo-file-system';
 import { Platform } from 'react-native';
 import { create } from 'zustand';
 
-import { photoDirectory, restoreBackup, snapshotJson } from './backup';
-import { clearGoogleToken, configureGoogle, googleError, googleTokens, signInWithGoogle, signOutGoogle } from './google';
+import { NewerVersionError, photoDirectory, restoreBackup, sharedSettingsDiffer, snapshotJson, type RestoreMode } from './backup';
+import { clearGoogleToken, configureGoogle, currentGoogleUser, googleError, googleTokens, signInWithGoogle, signOutGoogle } from './google';
 import { getDb, notify, subscribe, SYNCED_TABLES } from './db/database';
 import { DEFAULT_DRIVE, useSettings, type DriveSettings } from './store/settings';
 
 /**
- * Optional backup to the user's own Google Drive. Data lives in the hidden app folder, which only
- * Metakai can see: one JSON file for the database plus one file per progress photo.
- * The phone stays the main copy; Drive is merged in (newest row wins) and then overwritten.
+ * Optional sync through the user's own Google Drive. Data lives in the hidden app folder, which only
+ * Metakai can see: one JSON file for the database plus one file per progress photo. Every device
+ * keeps its own full copy. It merges the file in when another device changed it (newest row wins)
+ * and uploads only when it has something the file doesn't, so devices don't keep answering each other.
+ * If two upload at the same moment, the one that was overwritten notices on its next check and uploads again.
  */
 const SCOPE = 'https://www.googleapis.com/auth/drive.appdata';
 const DATA_FILE = 'metakai-data.json';
@@ -18,13 +20,21 @@ const PHOTO_PREFIX = 'photo-';
 const API = 'https://www.googleapis.com/drive/v3';
 const UPLOAD = 'https://www.googleapis.com/upload/drive/v3';
 /** Wait for edits to settle before uploading. */
-const DEBOUNCE_MS = 20_000;
+const DEBOUNCE_MS = 10_000;
+/** How often an open app looks for changes from other devices. */
+export const POLL_MS = 30_000;
 /** What the web build's sign-in redirect was for, so the app can finish connecting when it comes back. */
 export const DRIVE_SIGN_IN = 'Google Drive backup';
 
 export type DriveStatus = 'idle' | 'syncing' | 'error';
 // Starts dirty so each launch uploads once, covering edits made just before the app was closed.
-export const useDrive = create<{ status: DriveStatus; error: string | null; dirty: boolean }>(() => ({ status: 'idle', error: null, dirty: true }));
+export const useDrive = create<{ status: DriveStatus; error: string | null; dirty: boolean; attention: Attention | null }>(() => ({ status: 'idle', error: null, dirty: true, attention: null }));
+
+/** Sync has stopped until the user does something. */
+export interface Attention {
+  message: string;
+  signIn: boolean;
+}
 
 const driveSettings = () => useSettings.getState().drive;
 const setDrive = (patch: Partial<DriveSettings>) => useSettings.getState().set({ drive: { ...driveSettings(), ...patch } });
@@ -141,15 +151,35 @@ async function downloadPhoto(file: RemoteFile, photoId: string): Promise<string>
 
 /* ---------------- sync ---------------- */
 
+/** True while another device's changes are being written here, so they aren't taken for the user's own. */
+let merging = false;
+
+async function merge(text: string, mode: RestoreMode) {
+  merging = true;
+  try {
+    return await restoreBackup(text, mode);
+  } finally {
+    merging = false;
+  }
+}
+
 async function runSync(): Promise<void> {
   const files = await listFiles();
   const dataFile = files.find((f) => f.name === DATA_FILE);
+  const { remoteVersion } = driveSettings();
 
-  // 1. Merge anything newer from Drive (another phone, or a reinstall).
-  if (dataFile && dataFile.modifiedTime !== driveSettings().remoteVersion) {
+  // The user deleted the Drive copy, here or in their Google account. Don't put it back.
+  if (!dataFile && remoteVersion) {
+    useSettings.getState().set({ drive: DEFAULT_DRIVE });
+    useDrive.setState({ dirty: true, attention: { message: 'The copy in Google Drive was deleted, so sync is off. Your data is still here.', signIn: false } });
+    return;
+  }
+
+  // 1. Merge anything newer from Drive (another device, or a reinstall).
+  if (dataFile && dataFile.modifiedTime !== remoteVersion) {
     const res = await api(`/files/${dataFile.id}?alt=media`);
-    await restoreBackup(await res.text(), { applySettings: false });
-    useDrive.setState({ dirty: true });
+    const { ahead } = await merge(await res.text(), remoteVersion ? 'sync' : 'join');
+    useDrive.setState({ dirty: ahead });
   }
 
   // 2. Upload the merged database. Never replace a backup with an empty, not-yet-set-up phone.
@@ -157,8 +187,13 @@ async function runSync(): Promise<void> {
   if (!hasProfile) return;
   if (useDrive.getState().dirty || !dataFile) {
     useDrive.setState({ dirty: false });
-    const version = await uploadJson(dataFile, snapshotJson());
-    setDrive({ remoteVersion: version });
+    try {
+      const version = await uploadJson(dataFile, snapshotJson());
+      setDrive({ remoteVersion: version });
+    } catch (e) {
+      useDrive.setState({ dirty: true });
+      throw e;
+    }
   } else if (dataFile) {
     setDrive({ remoteVersion: dataFile.modifiedTime });
   }
@@ -193,14 +228,27 @@ async function runSync(): Promise<void> {
 
 let running: Promise<void> | null = null;
 
-/** Merge with Drive and upload. Concurrent calls share one run. */
-export function syncDrive(): Promise<void> {
+async function syncOnce(quiet: boolean): Promise<void> {
+  // Browser sign-ins last an hour, and renewing one can mean leaving the page.
+  if (Platform.OS === 'web' && !(await currentGoogleUser())) {
+    const message = 'Sign in to Google again to keep your devices in sync.';
+    useDrive.setState((s) => ({ status: 'error', error: message, attention: s.attention ?? { message, signIn: true } }));
+    return;
+  }
+  if (!quiet) useDrive.setState({ status: 'syncing', error: null });
+  await runSync();
+  useDrive.setState((s) => ({ status: 'idle', error: null, attention: driveSettings().enabled ? null : s.attention }));
+}
+
+/** Merge with Drive and upload. Concurrent calls share one run. `quiet` is for routine checks. */
+export function syncDrive({ quiet = false } = {}): Promise<void> {
   if (!driveSettings().enabled) return Promise.resolve();
   if (!running) {
-    useDrive.setState({ status: 'syncing', error: null });
-    running = runSync()
-      .then(() => useDrive.setState({ status: 'idle', error: null }))
-      .catch((e) => useDrive.setState({ status: 'error', error: friendly(e) }))
+    running = syncOnce(quiet)
+      .catch((e) => {
+        const newer = e instanceof NewerVersionError ? 'Another device has a newer Metakai. Update this one to keep syncing.' : null;
+        useDrive.setState((s) => ({ status: 'error', error: newer ?? friendly(e), attention: newer ? (s.attention ?? { message: newer, signIn: false }) : s.attention }));
+      })
       .finally(() => {
         running = null;
       });
@@ -208,13 +256,13 @@ export function syncDrive(): Promise<void> {
   return running;
 }
 
-/** Downloads the Drive backup onto a fresh phone. Returns false when Drive has no backup. */
+/** Downloads the Drive copy onto a fresh device. Returns false when Drive has no backup. */
 export async function restoreFromDrive(): Promise<boolean> {
   const files = await listFiles();
   const dataFile = files.find((f) => f.name === DATA_FILE);
   if (!dataFile) return false;
   const res = await api(`/files/${dataFile.id}?alt=media`);
-  await restoreBackup(await res.text(), { applySettings: true });
+  await merge(await res.text(), 'restore');
   setDrive({ enabled: true, remoteVersion: dataFile.modifiedTime, lastSyncedAt: new Date().toISOString() });
   // Photos come down in the background.
   syncDrive();
@@ -225,7 +273,8 @@ let timer: ReturnType<typeof setTimeout> | null = null;
 
 /** Marks data as changed and schedules an upload once edits settle. Returns an unsubscribe function. */
 export function watchForChanges(): () => void {
-  return subscribe(SYNCED_TABLES, () => {
+  const changed = () => {
+    if (merging) return;
     useDrive.setState({ dirty: true });
     if (!driveSettings().enabled) return;
     if (timer) clearTimeout(timer);
@@ -233,7 +282,19 @@ export function watchForChanges(): () => void {
       timer = null;
       syncDrive();
     }, DEBOUNCE_MS);
+  };
+  const unwatchTables = subscribe(SYNCED_TABLES, changed);
+  const unwatchSettings = useSettings.subscribe((now, before) => {
+    if (merging || !now.drive.enabled || !sharedSettingsDiffer(now, before)) return;
+    setDrive({ settingsAt: new Date().toISOString() });
+    changed();
   });
+  return () => {
+    if (timer) clearTimeout(timer);
+    timer = null;
+    unwatchTables();
+    unwatchSettings();
+  };
 }
 
 /** Upload straight away, for when the app goes to the background. */

@@ -81,3 +81,8 @@ export async function signOutGoogle() {
 export async function resumeGoogleSignIn(): Promise<{ purpose: string; returnTo: string } | null> {
   return null;
 }
+
+/** Web only: renews an expired sign-in without asking. True when the page is about to leave for Google. */
+export async function renewGoogleSignIn(_launch: boolean): Promise<boolean> {
+  return false;
+}

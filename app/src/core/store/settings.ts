@@ -42,6 +42,8 @@ export interface DriveSettings {
   lastSyncedAt: string | null;
   /** modifiedTime of the Drive data file after our last upload or download. */
   remoteVersion: string | null;
+  /** When a setting that syncs last changed, here or on the device it came from. */
+  settingsAt?: string | null;
 }
 
 export const DEFAULT_DRIVE: DriveSettings = { enabled: false, email: null, lastSyncedAt: null, remoteVersion: null };

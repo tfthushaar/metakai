@@ -33,36 +33,36 @@ export default function BackupSettings() {
       set({ drive: { ...drive, enabled: true, email } });
       await syncDrive();
       const { error } = useDrive.getState();
-      toast(error ?? 'Backed up to Google Drive');
+      toast(error ?? 'In sync with your Google account');
     } catch (e) {
-      toast(e instanceof Error ? e.message : 'Could not connect Google Drive.');
+      toast(e instanceof Error ? e.message : 'Could not sign in with Google.');
     } finally {
       setConnecting(false);
     }
   };
 
   const disconnect = () =>
-    Alert.alert('Stop backing up?', 'Your data stays on this phone. You can keep the copy in Google Drive or delete it.', [
+    Alert.alert('Stop syncing?', 'Your data stays on this device. Deleting the copy in Google Drive stops sync on your other devices too; they keep their data.', [
       { text: 'Cancel', style: 'cancel' },
-      { text: 'Keep backup', onPress: () => disconnectDrive() },
+      { text: 'Sign out', onPress: () => disconnectDrive() },
       {
-        text: 'Delete backup',
+        text: 'Sign out and delete copy',
         style: 'destructive',
         onPress: () =>
           deleteDriveBackup()
-            .then(() => toast('Backup deleted from Google Drive'))
-            .catch((e) => toast(e instanceof Error ? e.message : 'Could not delete the backup.')),
+            .then(() => toast('Copy deleted from Google Drive'))
+            .catch((e) => toast(e instanceof Error ? e.message : 'Could not delete the copy.')),
       },
     ]);
 
-  const backUpNow = async () => {
-    // Web sign-ins last an hour; after that, backing up starts with signing in again.
+  const syncNow = async () => {
+    // Web sign-ins last an hour; after that, syncing can start with signing in again.
     if (Platform.OS === 'web' && !(await currentGoogleUser())) {
       await connectDrive().catch((e) => toast(e instanceof Error ? e.message : 'Could not reach Google.'));
       return;
     }
     await syncDrive();
-    toast(useDrive.getState().error ?? 'Backed up');
+    toast(useDrive.getState().error ?? 'Up to date');
   };
 
   const doExport = async () => {
@@ -78,7 +78,7 @@ export default function BackupSettings() {
   };
 
   const doImport = () =>
-    Alert.alert('Restore a backup?', 'Records from the file are merged into this phone. Where both have the same record, the newer one is kept. Your profile, current goal and settings come from the backup.', [
+    Alert.alert('Restore a backup?', 'Records from the file are merged into this device. Where both have the same record, the newer one is kept. Your profile, current goal and settings come from the backup.', [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Choose file',
@@ -98,46 +98,46 @@ export default function BackupSettings() {
 
   const statusText =
     status.status === 'syncing'
-      ? 'Backing up…'
+      ? 'Syncing…'
       : status.status === 'error'
         ? status.error
         : drive.lastSyncedAt
-          ? `Last backed up ${when(drive.lastSyncedAt)}`
-          : 'Not backed up yet';
+          ? `Last synced ${when(drive.lastSyncedAt)}`
+          : 'Not synced yet';
 
   return (
     <Screen title="Backup & sync" back>
       <Text variant="subhead" tone="secondary">
-        Your data lives on this phone. Keep a copy in your own Google Drive so you can restore it on a new phone or use Metakai on two phones.
+        Sign in with the same Google account on your phone and laptop to see the same data on both. It travels through a private folder in your own Google Drive, and each device keeps a full copy that works offline.
       </Text>
 
       {drive.enabled ? (
         <>
           <ListGroup
-            header="Google Drive"
+            header="Google account"
             footer={
               Platform.OS === 'web'
-                ? 'Backs up a few seconds after you make changes while you’re signed in. Google sign-ins on the web last an hour; after that, Back up now signs you in again.'
-                : 'Backs up a few seconds after you make changes and when you leave the app. Photos upload once.'
+                ? 'Changes reach your other devices within about a minute while Metakai is open on them. Google sign-ins in a browser last an hour. Metakai renews them when you open it, or asks for one tap. Progress photos stay on your phones.'
+                : 'Changes reach your other devices within about a minute while Metakai is open on them. Photos upload once.'
             }
           >
             <ListRow icon="cloud" title={drive.email ?? 'Google account'} subtitle={statusText ?? undefined} />
-            <ListRow icon="refresh" title="Back up now" onPress={backUpNow} chevron={false} />
+            <ListRow icon="refresh" title="Sync now" onPress={syncNow} chevron={false} />
           </ListGroup>
           <ListGroup>
-            <ListRow title="Disconnect Google Drive" destructive onPress={disconnect} chevron={false} />
+            <ListRow title="Sign out" destructive onPress={disconnect} chevron={false} />
           </ListGroup>
         </>
       ) : (
         <View style={{ gap: SPACE.sm, marginTop: SPACE.xl }}>
-          <Button title="Connect Google Drive" icon="cloud" onPress={connect} loading={connecting} />
+          <Button title="Sign in with Google" icon="cloud" onPress={connect} loading={connecting} />
           <Text variant="caption" tone="tertiary" align="center">
-            Stored in a private app folder in your Drive. Metakai can’t see your other files.
+            If you already use Metakai with this account, that profile and goal are used here and the logs are combined. Metakai can’t see your other Drive files.
           </Text>
         </View>
       )}
 
-      <ListGroup header="Backup file" footer="Save the file anywhere, such as Files, email or another cloud. Restoring merges it into this phone.">
+      <ListGroup header="Backup file" footer="Save the file anywhere, such as Files, email or another cloud. Restoring merges it into this device.">
         {Platform.OS !== 'web' && <ListRow title="Include progress photos" accessory={<Toggle value={withPhotos} onChange={setWithPhotos} />} />}
         <ListRow icon="arrowUp" title={busy === 'export' ? 'Preparing…' : 'Export backup file'} onPress={busy ? undefined : doExport} chevron={false} />
         <ListRow icon="arrowDown" title={busy === 'import' ? 'Restoring…' : 'Restore from file'} onPress={busy ? undefined : doImport} chevron={false} />
