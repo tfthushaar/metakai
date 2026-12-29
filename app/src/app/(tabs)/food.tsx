@@ -148,15 +148,27 @@ export default function Food() {
       title="Food"
       tabBar
       accessory={
-        <PressableScale
-          feedback="selection"
-          onPress={() => router.push({ pathname: '/quick-add', params: { date: day } })}
-          style={[styles.quickAdd, { backgroundColor: colors.fill }]}
-        >
-          <Text variant="subhead" weight="semibold">
-            Quick add
-          </Text>
-        </PressableScale>
+        <View style={styles.accessory}>
+          {log.length > 0 && (
+            <PressableScale
+              feedback="selection"
+              accessibilityLabel="Share this day's food"
+              onPress={() => router.push({ pathname: '/share-card', params: { kind: 'diet', id: day } })}
+              style={[styles.shareButton, { backgroundColor: colors.fill }]}
+            >
+              <Icon name="share" size={16} color={colors.text} />
+            </PressableScale>
+          )}
+          <PressableScale
+            feedback="selection"
+            onPress={() => router.push({ pathname: '/quick-add', params: { date: day } })}
+            style={[styles.quickAdd, { backgroundColor: colors.fill }]}
+          >
+            <Text variant="subhead" weight="semibold">
+              Quick add
+            </Text>
+          </PressableScale>
+        </View>
       }
     >
       <View style={styles.dayNav}>
@@ -223,7 +235,9 @@ const styles = StyleSheet.create({
   recipeIcon: { width: 38, height: 38, borderRadius: RADIUS.md, alignItems: 'center', justifyContent: 'center' },
   dayNav: { flexDirection: 'row', alignItems: 'center', marginBottom: SPACE.md, gap: SPACE.md },
   navButton: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
-  quickAdd: { paddingHorizontal: 14, height: 34, borderRadius: RADIUS.pill, justifyContent: 'center', marginBottom: 4 },
+  quickAdd: { paddingHorizontal: 14, height: 34, borderRadius: RADIUS.pill, justifyContent: 'center' },
+  accessory: { flexDirection: 'row', gap: SPACE.sm, marginBottom: 4 },
+  shareButton: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
   sectionHeader: { flexDirection: 'row', alignItems: 'center', padding: SPACE.lg, gap: SPACE.md },
   addButton: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
   separator: { height: StyleSheet.hairlineWidth, marginLeft: SPACE.lg },

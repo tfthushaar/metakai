@@ -165,6 +165,7 @@ function DayCard({ day, index }: { day: Routine; index: number }) {
 
 export default function SplitScreen() {
   const { colors } = useTheme();
+  const router = useRouter();
   const splits = useQuery([...TABLES], listSplits);
   const active = splits.find((s) => s.active) ?? null;
   const others = splits.filter((s) => !s.active);
@@ -222,6 +223,15 @@ export default function SplitScreen() {
             variant="tinted"
             onPress={() => addSplitDay(active.id, `Day ${active.days.length + 1}`, ['back', 'biceps'], [])}
           />
+          {active.days.some((d) => d.items.length > 0) && (
+            <Button
+              title="Share split"
+              icon="share"
+              variant="gray"
+              onPress={() => router.push({ pathname: '/share-card', params: { kind: 'split', id: active.id } })}
+              style={{ marginTop: SPACE.sm }}
+            />
+          )}
         </>
       )}
 

@@ -186,6 +186,9 @@ export default function WorkoutSummary() {
 
       <View style={{ gap: SPACE.sm, marginTop: SPACE.xl }}>
         {fresh && <Button title="Done" onPress={() => router.back()} />}
+        {workout.exercises.length > 0 && (
+          <Button title="Share workout" icon="share" variant="tinted" onPress={() => router.push({ pathname: '/share-card', params: { kind: 'workout', id: workout.id } })} />
+        )}
         {!workout.routineId && (
           <Button title={savedRoutine ? 'Saved to routines' : 'Save as routine'} variant="gray" icon={savedRoutine ? 'check' : 'plus'} onPress={saveRoutine} disabled={savedRoutine} />
         )}
