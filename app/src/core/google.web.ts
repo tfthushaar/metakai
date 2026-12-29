@@ -29,7 +29,8 @@ interface Pending {
 }
 
 const CLIENT_ID = process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID || '';
-const BASE = process.env.EXPO_BASE_URL ?? '';
+// The dev server ignores the base URL and serves from the root.
+const BASE = __DEV__ ? '' : (process.env.EXPO_BASE_URL ?? '');
 const TOKEN_KEY = 'metakai.google.token';
 const PENDING_KEY = 'metakai.google.pending';
 const BASE_SCOPES = ['openid', 'email'];

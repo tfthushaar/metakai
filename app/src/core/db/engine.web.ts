@@ -31,7 +31,8 @@ declare global {
   }
 }
 
-const BASE = `${process.env.EXPO_BASE_URL ?? ''}/sqljs`;
+// The dev server serves public/ at the root, not under the export's baseUrl.
+const BASE = `${__DEV__ ? '' : process.env.EXPO_BASE_URL ?? ''}/sqljs`;
 const IDB_NAME = 'metakai';
 const IDB_STORE = 'files';
 const IDB_KEY = 'metakai.db';
