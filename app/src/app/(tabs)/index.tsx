@@ -139,8 +139,8 @@ export default function Today() {
                       <Text variant="footnote" tone="secondary" numberOfLines={1}>
                         {entries.map((e) => e.name).join(', ')}
                       </Text>
+                      <MacroInline macros={totals} showKcal={false} />
                     </View>
-                    <MacroInline macros={totals} showKcal={false} />
                     <Text variant="subhead" weight="semibold" tabular style={{ minWidth: 56, textAlign: 'right' }}>
                       {Math.round(totals.kcal)}
                     </Text>

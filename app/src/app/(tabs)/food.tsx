@@ -53,18 +53,20 @@ function EntryRow({ entry }: { entry: LogEntry }) {
         style={[styles.entry, { backgroundColor: colors.surface }]}
       >
         <View style={{ flex: 1, gap: 2 }}>
-          <Text variant="body" numberOfLines={1}>
-            {entry.name}
-          </Text>
-          <Text variant="footnote" tone="secondary" numberOfLines={1}>
-            {`${qty}${badge ? ` · ${badge}` : ''}`}
-          </Text>
-        </View>
-        <View style={{ alignItems: 'flex-end', gap: 2 }}>
-          <Text variant="body" weight="semibold" tabular>
-            {Math.round(entry.kcal)}
-          </Text>
-          <MacroInline macros={entry} showKcal={false} />
+          <View style={styles.entryLine}>
+            <Text variant="body" numberOfLines={1} style={{ flex: 1 }}>
+              {entry.name}
+            </Text>
+            <Text variant="body" weight="semibold" tabular>
+              {Math.round(entry.kcal)}
+            </Text>
+          </View>
+          <View style={styles.entryLine}>
+            <Text variant="footnote" tone="secondary" numberOfLines={1} style={{ flex: 1 }}>
+              {`${qty}${badge ? ` · ${badge}` : ''}`}
+            </Text>
+            <MacroInline macros={entry} showKcal={false} />
+          </View>
         </View>
         <Icon name="chevronRight" size={16} color={colors.textTertiary} />
       </PressableScale>
@@ -189,6 +191,7 @@ export default function Food() {
 }
 
 const styles = StyleSheet.create({
+  entryLine: { flexDirection: 'row', alignItems: 'baseline', gap: SPACE.sm },
   recipeRow: { flexDirection: 'row', alignItems: 'center', gap: SPACE.md },
   recipeIcon: { width: 38, height: 38, borderRadius: RADIUS.md, alignItems: 'center', justifyContent: 'center' },
   dayNav: { flexDirection: 'row', alignItems: 'center', marginBottom: SPACE.md, gap: SPACE.md },

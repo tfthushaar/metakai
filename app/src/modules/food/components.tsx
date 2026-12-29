@@ -11,11 +11,11 @@ import type { Macros } from './foods';
 
 export function useMacroColors() {
   const { colors } = useTheme();
-  return { protein: colors.accent, carbs: colors.accent2, fat: colors.textSecondary };
+  return { protein: colors.accent, carbs: colors.accent2, fat: colors.textSecondary, fiber: colors.success };
 }
 
-function MacroRow({ label, eaten, target, color, delay }: { label: string; eaten: number; target: number; color: string; delay: number }) {
-  const over = eaten > target * 1.05;
+function MacroRow({ label, eaten, target, color, delay, minimum = false }: { label: string; eaten: number; target: number; color: string; delay: number; /** Going past the target is fine. */ minimum?: boolean }) {
+  const over = !minimum && eaten > target * 1.05;
   return (
     <View style={{ gap: 6 }}>
       <View style={styles.macroHead}>
@@ -49,16 +49,17 @@ export function MacroSummary({ eaten, targets }: { eaten: Macros; targets: Macro
         <MacroRow label="Protein" eaten={eaten.protein} target={targets.protein} color={macroColors.protein} delay={80} />
         <MacroRow label="Carbs" eaten={eaten.carbs} target={targets.carbs} color={macroColors.carbs} delay={160} />
         <MacroRow label="Fat" eaten={eaten.fat} target={targets.fat} color={macroColors.fat} delay={240} />
+        <MacroRow label="Fiber" eaten={eaten.fiber} target={targets.fiber} color={macroColors.fiber} delay={320} minimum />
       </View>
     </View>
   );
 }
 
-export function MacroInline({ macros, showKcal = true }: { macros: Pick<Macros, 'kcal' | 'protein' | 'carbs' | 'fat'>; showKcal?: boolean }) {
+export function MacroInline({ macros, showKcal = true }: { macros: Macros; showKcal?: boolean }) {
   return (
     <Text variant="footnote" tone="secondary" tabular>
       {showKcal ? `${Math.round(macros.kcal)} kcal · ` : ''}
-      {`P ${Math.round(macros.protein)} · C ${Math.round(macros.carbs)} · F ${Math.round(macros.fat)}`}
+      {`P ${Math.round(macros.protein)} · C ${Math.round(macros.carbs)} · F ${Math.round(macros.fat)} · Fib ${Math.round(macros.fiber)}`}
     </Text>
   );
 }

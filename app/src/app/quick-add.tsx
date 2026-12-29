@@ -33,6 +33,7 @@ export default function QuickAdd() {
   const [protein, setProtein] = useState('');
   const [carbs, setCarbs] = useState('');
   const [fat, setFat] = useState('');
+  const [fiber, setFiber] = useState('');
   const [saveFood, setSaveFood] = useState(false);
 
   const macroKcal = num(protein) * 4 + num(carbs) * 4 + num(fat) * 9;
@@ -54,13 +55,13 @@ export default function QuickAdd() {
         protein: num(protein),
         carbs: num(carbs),
         fat: num(fat),
-        fiber: 0,
+        fiber: num(fiber),
         source: saveFood ? 'custom' : 'quick',
         rawInput: null,
       },
     ]);
     if (saveFood && name.trim()) {
-      addCustomFood({ name: label, kcal: calories, protein: num(protein), carbs: num(carbs), fat: num(fat), fiber: 0, servingName: 'serving', servingGrams: 100 });
+      addCustomFood({ name: label, kcal: calories, protein: num(protein), carbs: num(carbs), fat: num(fat), fiber: num(fiber), servingName: 'serving', servingGrams: 100 });
     }
     haptic.success();
     toast(`Added ${Math.round(calories)} kcal`);
@@ -98,6 +99,7 @@ export default function QuickAdd() {
             <TextField label="Fat" value={fat} onChangeText={setFat} keyboardType="decimal-pad" placeholder="0" suffix="g" />
           </View>
         </View>
+        <TextField label="Fiber" value={fiber} onChangeText={setFiber} keyboardType="decimal-pad" placeholder="0" suffix="g" />
         {kcal !== '' && macroKcal > 0 && Math.abs(macroKcal - num(kcal)) > Math.max(40, num(kcal) * 0.15) && (
           <Text variant="footnote" tone="warning">
             {`Macros add up to ${Math.round(macroKcal)} kcal. Check the numbers.`}

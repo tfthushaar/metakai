@@ -52,7 +52,7 @@ function ItemRow({ item, onChange, onRemove }: { item: ParsedItem; onChange: (it
   const dot = { high: colors.success, medium: colors.warning, low: colors.warning, none: colors.danger }[item.confidence];
   const label = item.food?.id.startsWith('ai:') ? 'AI estimate' : item.confidence === 'none' ? 'Not found · enter calories' : null;
 
-  const setManual = (key: 'kcal' | 'protein' | 'carbs' | 'fat', text: string) => {
+  const setManual = (key: 'kcal' | 'protein' | 'carbs' | 'fat' | 'fiber', text: string) => {
     const v = Number(text.replace(',', '.')) || 0;
     onChange({ ...item, macros: { ...item.macros, [key]: v } });
   };
@@ -62,18 +62,20 @@ function ItemRow({ item, onChange, onRemove }: { item: ParsedItem; onChange: (it
       <PressableScale onPress={() => setExpanded((e) => !e)} scaleTo={0.99} style={styles.itemHeader}>
         <View style={[styles.dot, { backgroundColor: dot }]} />
         <View style={{ flex: 1, gap: 2 }}>
-          <Text variant="headline" numberOfLines={1}>
-            {item.name}
-          </Text>
-          <Text variant="footnote" tone="secondary" numberOfLines={1}>
-            {`${formatAmount(item.quantity, item.unit)}${item.grams && item.unit !== 'g' && item.unit !== 'ml' ? ` · ${Math.round(item.grams)} ${item.food?.liquid ? 'ml' : 'g'}` : ''}${label ? ` · ${label}` : ''}`}
-          </Text>
-        </View>
-        <View style={{ alignItems: 'flex-end' }}>
-          <Text variant="headline" tabular>
-            {Math.round(item.macros.kcal)}
-          </Text>
-          <MacroInline macros={item.macros} showKcal={false} />
+          <View style={styles.itemLine}>
+            <Text variant="headline" numberOfLines={1} style={{ flex: 1 }}>
+              {item.name}
+            </Text>
+            <Text variant="headline" tabular>
+              {Math.round(item.macros.kcal)}
+            </Text>
+          </View>
+          <View style={styles.itemLine}>
+            <Text variant="footnote" tone="secondary" numberOfLines={1} style={{ flex: 1 }}>
+              {`${formatAmount(item.quantity, item.unit)}${item.grams && item.unit !== 'g' && item.unit !== 'ml' ? ` · ${Math.round(item.grams)} ${item.food?.liquid ? 'ml' : 'g'}` : ''}${label ? ` · ${label}` : ''}`}
+            </Text>
+            <MacroInline macros={item.macros} showKcal={false} />
+          </View>
         </View>
       </PressableScale>
 
@@ -124,7 +126,7 @@ function ItemRow({ item, onChange, onRemove }: { item: ParsedItem; onChange: (it
             </>
           ) : (
             <View style={styles.manualGrid}>
-              {(['kcal', 'protein', 'carbs', 'fat'] as const).map((k) => (
+              {(['kcal', 'protein', 'carbs', 'fat', 'fiber'] as const).map((k) => (
                 <View key={k} style={{ flex: 1, gap: 4 }}>
                   <Text variant="caption" tone="secondary">
                     {k === 'kcal' ? 'kcal' : `${k[0].toUpperCase()}${k.slice(1)} g`}
@@ -501,6 +503,7 @@ export default function LogFood() {
 }
 
 const styles = StyleSheet.create({
+  itemLine: { flexDirection: 'row', alignItems: 'baseline', gap: SPACE.sm },
   header: { paddingHorizontal: SPACE.lg, gap: SPACE.md, paddingBottom: SPACE.sm },
   grabber: { alignSelf: 'center', width: 36, height: 5, borderRadius: 3, opacity: 0.5 },
   headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },

@@ -31,7 +31,7 @@ describe('recipes', () => {
             uses: ['chicken breast', 'rice'],
             missing: ['spring onion'],
             steps: ['Cook the rice.', 'Grill the chicken.', 'Combine.', 'Serve.', 'Rest.', 'Garnish.', 'Extra step dropped.'],
-            perServing: { kcal: 540.4, protein: 48.2, carbs: 60.9, fat: 12.1 },
+            perServing: { kcal: 540.4, protein: 48.2, carbs: 60.9, fat: 12.1, fiber: 6.4 },
           },
           { title: 'No steps', minutes: 10, servings: 1, uses: [], missing: [], steps: [], perServing: { kcal: 300, protein: 20, carbs: 10, fat: 5 } },
           { title: 'No calories', minutes: 10, servings: 1, uses: [], missing: [], steps: ['Mix.'], perServing: { kcal: 0, protein: 0, carbs: 0, fat: 0 } },
@@ -41,7 +41,7 @@ describe('recipes', () => {
     expect(recipes).toHaveLength(1);
     expect(recipes[0].title).toBe('Chicken rice bowl');
     expect(recipes[0].steps).toHaveLength(6);
-    expect(recipes[0].perServing).toEqual({ kcal: 540, protein: 48, carbs: 61, fat: 12 });
+    expect(recipes[0].perServing).toEqual({ kcal: 540, protein: 48, carbs: 61, fat: 12, fiber: 6 });
     expect(parseRecipes('not json')).toEqual([]);
   });
 
